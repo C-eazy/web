@@ -1,0 +1,98 @@
+import type { Category, Dataset, Datasource, PreviewResult, QueryResult, ReportDetail, ReportSummary, Template } from './types'
+
+async function request<T>(url: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options?.headers ?? {}),
+    },
+  })
+  if (response.status === 204) {
+    return undefined as T
+  }
+  const text = await response.text()
+  const body = text ? JSON.parse(text) : null
+  if (!response.ok) {
+    throw new Error(body?.message || response.statusText || '请求失败')
+  }
+  return body as T
+}
+
+export const api = {
+  listReports: () => request<ReportSummary[]>('/api/reports'),
+  createReport: (name: string, description: string, categoryId?: number | null) =>
+    request<ReportDetail>('/api/reports', {
+      method: 'POST',
+      body: JSON.stringify({ name, description, categoryId: categoryId ?? null }),
+    }),
+  getReport: (id: number) => request<ReportDetail>(`/api/reports/${id}`),
+  updateReport: (id: number, payload: { name: string; description?: string | null; template: Template }) =>
+    request<ReportDetail>(`/api/reports/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteReport: (id: number) => request<void>(`/api/reports/${id}`, { method: 'DELETE' }),
+  listRecycle: () => request<ReportSummary[]>('/api/reports/recycle'),
+  restoreReport: (id: number) => request<void>(`/api/reports/${id}/restore`, { method: 'POST' }),
+  purgeReport: (id: number) => request<void>(`/api/reports/${id}/purge`, { method: 'DELETE' }),
+  moveReports: (ids: number[], categoryId: number | null) =>
+    request<{ message: string }>('/api/reports/move', { method: 'POST', body: JSON.stringify({ ids, categoryId }) }),
+  listCategories: () => request<Category[]>('/api/reports/categories'),
+  createCategory: (name: string, parentId?: number | null) =>
+    request<Category>('/api/reports/categories', { method: 'POST', body: JSON.stringify({ name, parentId: parentId ?? null }) }),
+  renameCategory: (id: number, name: string) =>
+    request<Category>(`/api/reports/categories/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
+  deleteCategory: (id: number) => request<void>(`/api/reports/categories/${id}`, { method: 'DELETE' }),
+  previewReport: (id: number, params: Record<string, string> = {}) =>
+    request<PreviewResult>(`/api/reports/${id}/preview`, {
+      method: 'POST',
+      body: JSON.stringify({ params }),
+    }),
+  listDatasources: () => request<Datasource[]>('/api/datasources'),
+  createDatasource: (payload: Record<string, string>) =>
+    request<Datasource>('/api/datasources', { method: 'POST', body: JSON.stringify(payload) }),
+  updateDatasource: (id: number, payload: Record<string, string>) =>
+    request<Datasource>(`/api/datasources/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteDatasource: (id: number) => request<void>(`/api/datasources/${id}`, { method: 'DELETE' }),
+  testDatasource: (id: number) => request<{ message: string }>(`/api/datasources/${id}/test`, { method: 'POST' }),
+  testDraft: (payload: Record<string, string>) =>
+    request<{ message: string }>('/api/datasources/test', { method: 'POST', body: JSON.stringify(payload) }),
+  listTables: (id: number) => request<string[]>(`/api/datasources/${id}/tables`),
+  listColumns: (id: number, table: string) =>
+    request<string[]>(`/api/datasources/${id}/columns?table=${encodeURIComponent(table)}`),
+  listDatasets: () => request<Dataset[]>('/api/datasets'),
+  listReportDatasets: (reportId: number) => request<Dataset[]>(`/api/reports/${reportId}/datasets`),
+  detachDataset: (reportId: number, datasetId: number) =>
+    request<void>(`/api/reports/${reportId}/datasets/${datasetId}`, { method: 'DELETE' }),
+  copyReportDatasets: (reportId: number, fromId: number) =>
+    request<void>(`/api/reports/${reportId}/datasets/copy`, { method: 'POST', body: JSON.stringify({ fromId }) }),
+  createDataset: (payload: { name: string; datasourceId?: number | null; sql: string; kind?: string; reportId?: number }) =>
+    request<Dataset>('/api/datasets', { method: 'POST', body: JSON.stringify(payload) }),
+  updateDataset: (id: number, payload: { name: string; datasourceId?: number | null; sql: string; kind?: string }) =>
+    request<Dataset>(`/api/datasets/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  deleteDataset: (id: number) => request<void>(`/api/datasets/${id}`, { method: 'DELETE' }),
+  runDataset: (id: number) => request<QueryResult>(`/api/datasets/${id}/run`, { method: 'POST' }),
+}
+
+export async function downloadReport(id: number, kind: 'excel' | 'pdf' = 'excel', params: Record<string, string> = {}) {
+  const response = await fetch(`/api/reports/${id}/${kind === 'pdf' ? 'pdf' : 'export'}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ params }),
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new Error(body.message || '导出失败')
+  }
+  const blob = await response.blob()
+  const header = response.headers.get('Content-Disposition') || ''
+  const matched = header.match(/filename\*=UTF-8''([^;]+)/)
+  const filename = matched ? decodeURIComponent(matched[1]) : kind === 'pdf' ? 'report.pdf' : 'report.xlsx'
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}
