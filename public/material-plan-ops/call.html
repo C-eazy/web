@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>叫料计划直接释放率</title>
+  <script src="../vendor/echarts.min.js"></script>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <div id="app"></div>
+  <script src="panel.js"></script>
+  <script>
+    // shortcut: DUN-DAY 折线按模式示意，照片只给出 DUN-WEEK
+    const sets = {
+      "DUN-WEEK": {
+        kpi: "50.06%",
+        meta: "DUN-WEEK · W-20261130 · 4,005 / 8,001个料号直接释放",
+        categories: ["W-20261102", "W-20261109", "W-20261116", "W-20261123", "W-20261130"],
+        data: [50, 46, 44, 49, 56],
+        min: 42,
+        max: 58
+      },
+      "DUN-DAY": {
+        kpi: "43.80%",
+        meta: "DUN-DAY · W-20261130 · 2,186 / 4,991个料号直接释放",
+        categories: ["11-24", "11-25", "11-26", "11-27", "11-28"],
+        data: [41, 48, 39, 52, 45],
+        min: 30,
+        max: 60
+      }
+    };
+    Board.mount({
+      title: "叫料计划直接释放率",
+      kpi: sets["DUN-WEEK"].kpi,
+      meta: sets["DUN-WEEK"].meta,
+      charts: [
+        {
+          title: "叫料计划直接释放率",
+          tools:
+            '<div class="modes">' +
+            '<button type="button" class="on" data-mode="DUN-WEEK">DUN-WEEK</button>' +
+            '<button type="button" data-mode="DUN-DAY">DUN-DAY</button>' +
+            "<span>5个叫料期次</span>" +
+            '<select aria-label="叫料期次"><option>W-20261130</option></select>' +
+            "</div>",
+          rules: [
+            "模式：DUN-WEEK 与 DUN-DAY 分别统计，切换后按各自叫料期次计算，规则完全一致",
+            "直接释放：料号在该叫料期次下所有分桶「原始需求量 = 调整后需求量」→ 是，任一不等 → 否",
+            "料号总数 = 该期次全量料号数；直接释放料号数 = 是否直接释放为「是」的料号数",
+            "料号级直接释放率 = 直接释放料号数 ÷ 料号总数",
+            "剔除范围：叫料期次属于 2026 年 10 月的期次不纳入统计",
+            "数据源：叫料计划调整明细表（sourceCode = 当前模式）"
+          ],
+          chart: Object.assign({ color: "#3dd68c" }, sets["DUN-WEEK"])
+        }
+      ]
+    });
+    const chart = echarts.getInstanceByDom(document.getElementById("chart-0"));
+    document.querySelectorAll(".modes button").forEach((btn) => {
+      btn.onclick = () => {
+        const row = sets[btn.dataset.mode];
+        document.querySelectorAll(".modes button").forEach((item) => item.classList.toggle("on", item === btn));
+        document.querySelector(".value").textContent = row.kpi;
+        document.querySelector(".meta").textContent = row.meta;
+        chart.setOption(Board.chartOption(Object.assign({ color: "#3dd68c" }, row)), true);
+      };
+    });
+  </script>
+</body>
+</html>

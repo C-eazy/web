@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>物料计划运营看板</title>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <h1>物料计划运营看板</h1>
+  <p class="subhead">MRP计划 / 叫料计划改善 · 查询条在切 Tab 时保持不动</p>
+  <section class="panel" id="query"></section>
+  <nav class="tabs" id="tabs"></nav>
+  <iframe id="view" title="指标页"></iframe>
+  <script src="query-bar.js"></script>
+  <script>
+    const pages = [
+      ["1.PR直接释放率", "pr.html"],
+      ["2.物料预测直接释放率", "forecast.html"],
+      ["3.叫料计划直接释放率", "call.html"],
+      ["4.急单数量", "urgent.html"],
+      ["5.物料计划波动率", "wave.html"],
+      ["6.物料需求满足率", "fulfill.html"],
+      ["7.物料承诺达成率", "commit.html"],
+      ["8.手工RP统计", "manual-rp.html"],
+      ["9.物料计划准确率", "mrp-accuracy.html"]
+    ];
+    const tabs = document.getElementById("tabs");
+    const view = document.getElementById("view");
+    const query = document.getElementById("query");
+    function withEmbed(src) {
+      return src + (src.includes("?") ? "&" : "?") + "embed=1";
+    }
+    function openTab(src) {
+      view.src = withEmbed(src);
+      query.classList.toggle("hidden", src.includes("fulfill.html"));
+    }
+    pages.forEach(([label, src], index) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = label;
+      if (index === 0) btn.className = "on";
+      btn.onclick = () => {
+        tabs.querySelectorAll("button").forEach((item) => item.classList.toggle("on", item === btn));
+        openTab(src);
+      };
+      tabs.appendChild(btn);
+    });
+    openTab(pages[0][1]);
+  </script>
+</body>
+</html>
