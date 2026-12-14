@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>物料预测直接释放率</title>
+  <script src="../vendor/echarts.min.js"></script>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <div id="app"></div>
+  <script src="panel.js"></script>
+  <script>
+    // shortcut: LV3 折线/柱图为示意；除 W-20261102 的 84.7% 外 LV2 折线按照片目测
+    const weeks = ["W-20261005", "W-20261012", "W-20261019", "W-20261026", "W-20261102", "W-20261109", "W-20261116", "W-20261123"];
+    const views = {
+      LV2: {
+        kpi: "52.67%",
+        meta: "W-20261123 · 8,734 / 16,582个料号直接释放",
+        rulesMeta: "8个期次",
+        lv1: [52, 58, 54, 80, 84.7, 90, 92, 45],
+        blockTitle: "LV2·按计划员",
+        blockSub: "42位计划员（释放率升序）",
+        bar: {
+          categories: ["youche.li", "lin.zhao", "wei.chen", "yeming.mao", "hao.sun", "jun.liu"],
+          data: [18, 33, 47, 61, 74, 86]
+        }
+      },
+      LV3: {
+        kpi: "49.18%",
+        meta: "W-20261123 · 5,892 / 11,978个料号直接释放",
+        rulesMeta: "8个期次 · 组织品类",
+        lv1: [46, 52, 49, 72, 78.5, 85, 87, 40],
+        blockTitle: "LV3·组织品类",
+        blockSub: "18个组织品类（释放率升序）",
+        bar: {
+          categories: ["ORG-A·结构件", "ORG-B·PCB", "ORG-A·镜头模组", "ORG-C·一级料", "ORG-B·结构件", "ORG-C·PCB"],
+          data: [22, 35, 41, 58, 63, 79]
+        }
+      }
+    };
+    let mode = "LV2";
+    let period = "W-20261123";
+
+    Board.mount({
+      title: "物料预测直接释放率",
+      kpi: views.LV2.kpi,
+      meta: views.LV2.meta,
+      charts: [
+        {
+          title: "物料预测直接释放率",
+          tools:
+            '<div class="modes" id="view-switch">' +
+            '<button type="button" class="on" data-mode="LV2">LV2 计划员</button>' +
+            '<button type="button" data-mode="LV3">LV3 组织品类</button>' +
+            '<select id="period" aria-label="期次">' +
+            weeks.map((w) => '<option value="' + w + '"' + (w === period ? " selected" : "") + ">" + w + "</option>").join("") +
+            "</select></div>",
+          sub: "料号级：所有月份组织数量 = 调整后数量 → 直接释放",
+          subLine: true,
+          rulesTitle: "LV1·各期次直接释放率",
+          rulesLabel: "LV1计算口径",
+          rulesMeta: views.LV2.rulesMeta,
+          rules: [
+            "是否直接释放（料号）：该料号在该期次下所有月份/分桶的「组织数量 = 调整后数量」均成立 → 是，任一不成立 → 否",
+            "料号总数 = 该期次全量料号数；直接释放料号数 = 是否直接释放为「是」的料号数",
+            "料号级直接释放率 = 直接释放料号数 ÷ 料号总数",
+            "示例：W-20261116 直接释放料号 16,364 / 料号总数 16,571 = 98.75%"
+          ],
+          chart: { categories: weeks, data: views.LV2.lv1, min: 0, max: 100 }
+        },
+        {
+          title: views.LV2.blockTitle,
+          sub: views.LV2.blockSub,
+          chart: {
+            type: "bar",
+            horizontal: true,
+            name: "直接释放率",
+            categories: views.LV2.bar.categories,
+            data: views.LV2.bar.data,
+            min: 0,
+            max: 100
+          }
+        }
+      ]
+    });
+
+    const sections = document.querySelectorAll("section.panel");
+    const lvBlock = sections[sections.length - 1];
+    const lvTitle = lvBlock.querySelector("h2");
+    const lvSub = lvBlock.querySelector(".sub");
+    const rulesMetaEl = document.querySelector(".rules-title span");
+    const chart0 = echarts.getInstanceByDom(document.getElementById("chart-0"));
+    const chart1 = echarts.getInstanceByDom(document.getElementById("chart-1"));
+
+    function applyView() {
+      const v = views[mode];
+      document.querySelectorAll("#view-switch button").forEach((btn) => btn.classList.toggle("on", btn.dataset.mode === mode));
+      document.querySelector(".value").textContent = v.kpi;
+      document.querySelector(".meta").textContent = v.meta.replace(/^W-[^·]+/, period);
+      if (rulesMetaEl) rulesMetaEl.textContent = v.rulesMeta;
+      if (lvTitle) lvTitle.textContent = v.blockTitle;
+      if (lvSub) lvSub.textContent = v.blockSub;
+      chart0.setOption(Board.chartOption({ categories: weeks, data: v.lv1, min: 0, max: 100 }), true);
+      chart1.setOption(
+        Board.chartOption({
+          type: "bar",
+          horizontal: true,
+          name: "直接释放率",
+          categories: v.bar.categories,
+          data: v.bar.data,
+          min: 0,
+          max: 100
+        }),
+        true
+      );
+    }
+
+    document.getElementById("view-switch").onclick = (event) => {
+      const btn = event.target.closest("[data-mode]");
+      if (!btn || btn.dataset.mode === mode) return;
+      mode = btn.dataset.mode;
+      applyView();
+    };
+    document.getElementById("period").onchange = (event) => {
+      period = event.target.value;
+      const v = views[mode];
+      document.querySelector(".meta").textContent = v.meta.replace(/^W-[^·]+/, period);
+    };
+  </script>
+</body>
+</html>

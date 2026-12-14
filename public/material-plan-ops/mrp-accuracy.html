@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>物料计划准确率 · 静态预览</title>
+  <script src="../vendor/echarts.min.js"></script>
+  <script>if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("embed");</script>
+  <style>
+    html.embed h1, html.embed .hint, html.embed #board-filter { display: none; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 16px 20px 32px;
+      color: #e6ecf8;
+      font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 20% 0%, #14224a 0%, #0b1226 60%);
+    }
+    h1 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+    .hint { margin: 0 0 12px; font-size: 12px; color: #8c9ab5; }
+    .panel {
+      margin-bottom: 16px;
+      padding: 14px 20px 16px;
+      background: rgba(18, 28, 56, 0.72);
+      border: 1px solid rgba(140, 154, 181, 0.22);
+      border-radius: 8px;
+    }
+    .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #8c9ab5; }
+    .box,
+    .sel {
+      min-width: 160px;
+      height: 32px;
+      padding: 0 10px;
+      line-height: 32px;
+      color: #e6ecf8;
+      background: rgba(8, 14, 32, 0.45);
+      border: 1px solid rgba(140, 154, 181, 0.25);
+      border-radius: 4px;
+    }
+    .sel { cursor: pointer; }
+    .btn-refresh {
+      height: 32px;
+      padding: 0 16px;
+      color: #fff;
+      cursor: pointer;
+      background: #2f6bff;
+      border: 0;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    .btn-refresh:disabled { opacity: 0.6; cursor: wait; }
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+    }
+    .lead-title { font-size: 14px; font-weight: 500; color: #e6ecf8; }
+    .center {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-self: center;
+      gap: 10px;
+    }
+    .status { color: #22c55e; font-size: 14px; }
+    .value { font-size: 36px; font-weight: 700; line-height: 1; }
+    .topbar .meta { justify-self: end; text-align: right; }
+    .top, .top-item, .chart-head { display: flex; align-items: center; }
+    .meta, .top-label, .sub { font-size: 12px; color: #8c9ab5; }
+    .top { gap: 24px; margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(140, 154, 181, 0.12); flex-wrap: wrap; }
+    .top-list { display: flex; flex: 1; flex-wrap: wrap; justify-content: space-around; gap: 12px; min-width: 0; }
+    .top-item { gap: 8px; font-size: 13px; }
+    .top-item b { font-size: 22px; font-weight: 700; }
+    .chart-head { justify-content: space-between; margin-bottom: 8px; gap: 12px; flex-wrap: wrap; }
+    h2 { margin: 0; font-size: 16px; }
+    .dims button {
+      margin-left: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: #8c9ab5;
+      cursor: pointer;
+      background: transparent;
+      border: 1px solid rgba(140, 154, 181, 0.25);
+      border-radius: 4px;
+    }
+    .dims button.on { color: #fff; background: #2f6bff; border-color: #2f6bff; }
+    #trend { height: 320px; }
+    #bars { min-height: 180px; }
+</style>
+</head>
+<body>
+  <h1>物料计划准确率</h1>
+  <p class="hint" id="status-hint">静态预览 · 内置快照数据 · 不请求 report-studio（准确率保留两位小数）</p>
+  <section class="panel" id="board-filter">
+    <div class="filters">
+      <label>期次<select id="f-period" class="sel"><option value="w-20261207" selected>w-20261207</option></select></label>
+      <label>开始日期<div class="box" id="d-start">-</div></label>
+      <label>结束日期<div class="box" id="d-end">-</div></label>
+      <label>组织<select id="f-org" class="sel"><option value="" selected>全部组织</option></select></label>
+      <button type="button" class="btn-refresh" id="btn-refresh">重新载入</button>
+    </div>
+  </section>
+  <section class="panel" id="head-panel"></section>
+  <section class="panel">
+    <div class="chart-head">
+      <div>
+        <h2>物料计划准确率</h2>
+        <p class="sub">实际 / 计划，按 DUN-WEEK / DUN-DAY / DUN-TIME 维度</p>
+      </div>
+      <div class="dims" id="dim-btns"></div>
+    </div>
+    <div id="trend"></div>
+  </section>
+  <section class="panel">
+    <div class="chart-head">
+      <div>
+        <h2>LV2 · 品类准确率</h2>
+        <p class="sub">（固定前4类+其余升序）</p>
+      </div>
+      <span class="meta" id="lv2-meta"></span>
+    </div>
+    <div id="bars"></div>
+  </section>
+  <script>
+    const PREVIEW_CONFIG = { defaultPeriod: "w-20261207", snapshotUrl: "../mrp-accuracy-snapshot.json" };
+    let STATIC_BY_FIGURE = null;
+    let ROWS = [];
+    let FILTERS = { startDate: "", endDate: "", organizationCode: "" };
+  </script>
+  <script>"use strict";
+var MpaAdapter = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // src/views/lyView/workbench/engineOutput/operationReport/materialPlanAccuracy/adapter.ts
+  var adapter_exports = {};
+  __export(adapter_exports, {
+    FIGURE_DAY: () => FIGURE_DAY,
+    FIGURE_TIME: () => FIGURE_TIME,
+    FIGURE_WEEK: () => FIGURE_WEEK,
+    FIXED_LV1: () => FIXED_LV1,
+    SOURCE_PLAN: () => SOURCE_PLAN,
+    accuracyRate: () => accuracyRate,
+    buildDashboard: () => buildDashboard,
+    dateBounds: () => dateBounds,
+    inDateRange: () => inDateRange,
+    organizationOptions: () => organizationOptions,
+    toDateKey: () => toDateKey
+  });
+  var FIGURE_WEEK = "DUN-WEEK";
+  var FIGURE_DAY = "DUN-DAY";
+  var FIGURE_TIME = "DUN-TIME";
+  var SOURCE_PLAN = "MRP_PLAN";
+  var FIXED_LV1 = ["\u4E00\u7EA7\u6599\uFF08\u7535\u8111\uFF09", "PCB", "\u955C\u5934\u6A21\u7EC4", "\u7ED3\u6784\u4EF6"];
+  var qtyOf = (row) => {
+    const value = Number(row.bucketQty);
+    return Number.isFinite(value) ? value : 0;
+  };
+  var toDateKey = (value) => value ? value.slice(0, 10) : "";
+  var inDateRange = (value, start, end) => {
+    const day = toDateKey(value);
+    if (!day) {
+      return false;
+    }
+    if (start && day < start) {
+      return false;
+    }
+    if (end && day > end) {
+      return false;
+    }
+    return true;
+  };
+  var accuracyRate = (actual, plan) => {
+    if (!plan) {
+      return null;
+    }
+    return Math.round(actual / plan * 1e4) / 100;
+  };
+  var scopedRows = (rows, filters, figureCode) => rows.filter((row) => {
+    if (row.figureCode !== figureCode) {
+      return false;
+    }
+    if (filters.organizationCode && row.organizationCode !== filters.organizationCode) {
+      return false;
+    }
+    return inDateRange(row.bucketFromDate, filters.startDate, filters.endDate);
+  });
+  var splitQty = (rows, figureCode) => {
+    let actual = 0;
+    let plan = 0;
+    rows.forEach((row) => {
+      if (row.sourceCode === SOURCE_PLAN) {
+        plan += qtyOf(row);
+      } else if (row.sourceCode === figureCode) {
+        actual += qtyOf(row);
+      }
+    });
+    return { actual, plan, rate: accuracyRate(actual, plan) };
+  };
+  var dateBounds = (rows) => {
+    let start = "";
+    let end = "";
+    rows.forEach((row) => {
+      if (row.figureCode !== FIGURE_WEEK) {
+        return;
+      }
+      const day = toDateKey(row.bucketFromDate);
+      if (!day) {
+        return;
+      }
+      if (!start || day < start) {
+        start = day;
+      }
+      if (!end || day > end) {
+        end = day;
+      }
+    });
+    return { start, end };
+  };
+  var organizationOptions = (rows) => [...new Set(rows.map((row) => row.organizationCode).filter((code) => !!code))].sort();
+  var groupRate = (rows, figureCode, keyOf) => {
+    const grouped = /* @__PURE__ */ new Map();
+    rows.forEach((row) => {
+      const key = keyOf(row);
+      if (!key) {
+        return;
+      }
+      const list = grouped.get(key) ?? [];
+      list.push(row);
+      grouped.set(key, list);
+    });
+    const result = [];
+    grouped.forEach((list, name) => {
+      const rate = splitQty(list, figureCode).rate;
+      if (rate !== null) {
+        result.push({ name, rate });
+      }
+    });
+    return result;
+  };
+  var formatAxisLabel = (raw) => {
+    const day = toDateKey(raw);
+    const time = raw.length >= 16 ? raw.slice(11, 16) : "";
+    const monthDay = day.length >= 10 ? `${day.slice(5, 7)}-${day.slice(8, 10)}` : raw;
+    if (time && time !== "00:00") {
+      return `${monthDay} ${time}`;
+    }
+    return monthDay;
+  };
+  var buildDashboard = (rows, filters) => {
+    const figure = filters.dimension || FIGURE_WEEK;
+    const scoped = scopedRows(rows, filters, figure);
+    const kpi = splitQty(scoped, figure).rate;
+    const lv1Rate = new Map(
+      groupRate(scoped, figure, (row) => row.materialCategoryLv1 || "").map((item) => [
+        item.name,
+        item.rate
+      ])
+    );
+    const top = FIXED_LV1.map((name) => ({ name, rate: lv1Rate.get(name) })).filter((item) => item.rate !== void 0).sort((a, b) => b.rate - a.rate);
+    const trendGroups = groupRate(scoped, figure, (row) => row.bucketFromDate || "").sort(
+      (a, b) => a.name.localeCompare(b.name)
+    );
+    const trendMax = trendGroups.reduce((max, item) => Math.max(max, item.rate), 0);
+    const topNames = new Set(top.map((item) => item.name));
+    const rest = groupRate(scoped, figure, (row) => row.materialCategoryLv2 || "").filter((item) => !topNames.has(item.name)).sort((a, b) => a.rate - b.rate);
+    const lv2All = [...top, ...rest];
+    const lv2Items = lv2All.slice(0, 20);
+    const trend = {
+      categories: trendGroups.map((item) => formatAxisLabel(item.name)),
+      series: [{ name: "\u51C6\u786E\u7387", data: trendGroups.map((item) => item.rate), color: "#4da3ff" }],
+      unit: "%",
+      min: 0,
+      max: trendMax > 0 && trendMax <= 200 ? 200 : void 0,
+      labelRotate: trendGroups.length > 12 ? -45 : 0,
+      dataZoom: trendGroups.length > 16
+    };
+    const lv2 = {
+      categories: lv2Items.map((item) => item.name),
+      series: [
+        { name: "\u51C6\u786E\u7387", data: lv2Items.map((item) => item.rate), showLabel: true, color: "#f0a030" }
+      ],
+      unit: "%",
+      min: 0,
+      horizontal: true,
+      legend: false,
+      barMaxWidth: 14
+    };
+    const rank = top.map((item) => ({ name: item.name, value: item.rate }));
+    return {
+      kpi,
+      top: rank,
+      trend,
+      lv2,
+      /** 右上角当前折线维度的日期点个数 */
+      dimensionPointCount: trendGroups.length,
+      lv2Total: lv2All.length
+    };
+  };
+  return __toCommonJS(adapter_exports);
+})();
+
+const buildDashboard = MpaAdapter.buildDashboard;
+const organizationOptions = MpaAdapter.organizationOptions;
+let dimension = "DUN-WEEK";
+let trendChart = null;
+let barChart = null;
+
+function showChartError(message) {
+  ["trend", "bars"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.innerHTML =
+        '<p style="margin:0;padding:40px 12px;text-align:center;color:#8c9ab5;font-size:13px;">' +
+        message +
+        "</p>";
+    }
+  });
+}
+
+function initCharts() {
+  if (typeof echarts === "undefined") {
+    showChartError("未加载 ECharts：请确认 ../vendor/echarts.min.js 存在");
+    return false;
+  }
+  trendChart = echarts.init(document.getElementById("trend"));
+  barChart = echarts.init(document.getElementById("bars"));
+  return true;
+}
+
+function thresholdColor(value) {
+  if (value >= 90) return "#22c55e";
+  if (value >= 70) return "#f5b400";
+  if (value >= 30) return "#f08a24";
+  return "#d9363e";
+}
+
+function formatPct(v) {
+  return v === null || v === undefined ? "-" : Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
+}
+
+function fmtChart(v) {
+  return v === null || v === undefined ? "-" : Number(v).toFixed(2) + "%";
+}
+
+function mapApiRow(r) {
+  return {
+    planningPeriodCode: r.planning_period_code,
+    organizationCode: r.organization_code,
+    materialCategoryLv1: r.material_category_lv1,
+    materialCategoryLv2: r.material_category_lv2,
+    bucketFromDate: r.bucket_from_date,
+    bucketQty: r.bucket_qty,
+    figureCode: r.figure_code,
+    sourceCode: r.source_code
+  };
+}
+
+function setHint(text) {
+  const el = document.getElementById("status-hint");
+  if (el) el.textContent = text;
+}
+
+let orgChoices = [];
+let loadSeq = 0;
+
+function syncDateBounds() {
+  let start = "";
+  let end = "";
+  ROWS.forEach(row => {
+    const day = (row.bucketFromDate || "").slice(0, 10);
+    if (!day) return;
+    if (!start || day < start) start = day;
+    if (!end || day > end) end = day;
+  });
+  FILTERS.startDate = start;
+  FILTERS.endDate = end;
+  const ds = document.getElementById("d-start");
+  const de = document.getElementById("d-end");
+  if (ds) ds.textContent = start || "-";
+  if (de) de.textContent = end || "-";
+}
+
+function rebuildOrgSelect() {
+  const sel = document.getElementById("f-org");
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">全部组织</option>' + orgChoices.map(o => '<option value="' + o + '">' + o + "</option>").join("");
+  sel.value = orgChoices.includes(prev) ? prev : "";
+  FILTERS.organizationCode = sel.value;
+}
+
+function applyFigureRows() {
+  if (!STATIC_BY_FIGURE) return;
+  ROWS = (STATIC_BY_FIGURE[dimension] || []).map(mapApiRow);
+  if (!orgChoices.length && STATIC_BY_FIGURE["DUN-WEEK"]) {
+    orgChoices = organizationOptions(STATIC_BY_FIGURE["DUN-WEEK"].map(mapApiRow));
+  }
+  syncDateBounds();
+  rebuildOrgSelect();
+  if (!ROWS.length) {
+    document.getElementById("head-panel").innerHTML = '<p class="meta">暂无数据</p>';
+    showChartError("当前维度无数据");
+    setHint("快照中 " + dimension + " 无行");
+    return;
+  }
+  refresh();
+  const org = document.getElementById("f-org")?.value || "";
+  setHint(
+    "静态快照 " + ROWS.length + " 行 · " + dimension +
+    (org ? " · 组织 " + org : " · 全部组织") + " · " + new Date().toLocaleString()
+  );
+}
+
+async function loadStaticSnapshot() {
+  const seq = ++loadSeq;
+  const btn = document.getElementById("btn-refresh");
+  if (btn) btn.disabled = true;
+  setHint("正在载入本地快照 …");
+  try {
+    const res = await fetch(PREVIEW_CONFIG.snapshotUrl);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const body = await res.json();
+    if (seq !== loadSeq) return;
+    STATIC_BY_FIGURE = body;
+    applyFigureRows();
+  } catch (e) {
+    if (seq !== loadSeq) return;
+    setHint("快照载入失败：" + e.message + "（请确认 mrp-accuracy-snapshot.json 存在）");
+    showChartError("无法载入静态快照");
+  } finally {
+    if (seq === loadSeq && btn) btn.disabled = false;
+  }
+}
+
+function renderHead(v) {
+  const topHtml = v.top.length
+    ? '<div class="top-list">' +
+      v.top
+        .map(
+          (item, i) =>
+            '<div class="top-item"><span>' +
+            (i + 1) +
+            "</span><span>" +
+            item.name +
+            '</span><b style="color:' +
+            thresholdColor(item.value) +
+            '">' +
+            formatPct(item.value) +
+            "</b></div>"
+        )
+        .join("") +
+      "</div>"
+    : '<span class="meta">暂无数据</span>';
+  document.getElementById("head-panel").innerHTML =
+    '<div class="topbar"><span class="lead-title">物料计划准确率</span>' +
+    '<div class="center"><span class="status">正常</span><span class="value">' +
+    formatPct(v.kpi) +
+    '</span></div><span class="meta">' +
+    dimension +
+    " 维度 · " +
+    v.dimensionPointCount +
+    '个日期点</span></div><div class="top"><span class="top-label">TOP物料 · ' + dimension + '</span>' +
+    topHtml +
+    "</div>";
+}
+
+function trendOption(trend) {
+  const vals = (trend.series[0]?.data || []).filter(x => x != null);
+  const max = vals.length ? Math.max.apply(null, vals) : 0;
+  return {
+    backgroundColor: "transparent",
+    grid: { left: 12, right: 24, top: 24, bottom: trend.dataZoom ? 40 : 8, containLabel: true },
+    tooltip: { trigger: "axis", valueFormatter: v => fmtChart(v) },
+    dataZoom: trend.dataZoom ? [{ type: "slider", xAxisIndex: 0, bottom: 4, height: 14 }] : undefined,
+    xAxis: {
+      type: "category",
+      data: trend.categories,
+      axisLabel: { color: "#8c9ab5", fontSize: 11, rotate: trend.labelRotate || 0 },
+      axisLine: { lineStyle: { color: "rgba(140,154,181,0.25)" } }
+    },
+    yAxis: {
+      type: "value",
+      min: trend.min ?? 0,
+      max: max > 0 && max <= 200 ? 200 : undefined,
+      axisLabel: { color: "#8c9ab5", formatter: "{value}%" },
+      splitLine: { lineStyle: { color: "rgba(140,154,181,0.15)" } }
+    },
+    series: [
+      {
+        name: "准确率",
+        type: "line",
+        smooth: true,
+        symbolSize: 6,
+        data: trend.series[0].data,
+        itemStyle: { color: "#4da3ff" },
+        lineStyle: { color: "#4da3ff", width: 2 },
+        areaStyle: {
+          color: {
+            type: "linear",
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: "rgba(77,163,255,0.32)" },
+              { offset: 1, color: "rgba(77,163,255,0.02)" }
+            ]
+          }
+        }
+      }
+    ]
+  };
+}
+
+function barOption(lv2) {
+  const h = Math.max(180, (lv2.categories?.length || 1) * 36 + 24);
+  document.getElementById("bars").style.height = h + "px";
+  return {
+    backgroundColor: "transparent",
+    grid: { left: 12, right: 48, top: 12, bottom: 8, containLabel: true },
+    tooltip: { trigger: "axis", valueFormatter: v => fmtChart(v) },
+    xAxis: {
+      type: "value",
+      min: 0,
+      axisLabel: { color: "#8c9ab5", formatter: "{value}%" },
+      splitLine: { lineStyle: { color: "rgba(140,154,181,0.15)" } }
+    },
+    yAxis: {
+      type: "category",
+      inverse: true,
+      data: lv2.categories,
+      axisLabel: { color: "#8c9ab5", fontSize: 11 },
+      axisLine: { lineStyle: { color: "rgba(140,154,181,0.25)" } }
+    },
+    series: [
+      {
+        name: "准确率",
+        type: "bar",
+        data: lv2.series[0].data,
+        barMaxWidth: 14,
+        itemStyle: { color: "#f0a030", borderRadius: [0, 3, 3, 0] },
+        label: { show: true, position: "right", color: "#8c9ab5", formatter: p => fmtChart(p.value) }
+      }
+    ]
+  };
+}
+
+function filterState() {
+  return {
+    startDate: FILTERS.startDate,
+    endDate: FILTERS.endDate,
+    organizationCode: document.getElementById("f-org")?.value ?? ""
+  };
+}
+
+function activeRows() {
+  const period = document.getElementById("f-period")?.value;
+  if (!period) return ROWS;
+  return ROWS.filter(r => r.planningPeriodCode === period);
+}
+
+function refresh() {
+  const v = buildDashboard(activeRows(), { ...filterState(), dimension });
+  renderHead(v);
+  const lv2Meta = document.getElementById("lv2-meta");
+  if (lv2Meta) lv2Meta.textContent = (v.lv2Total || 0) + "个L3品类 · 展示" + (v.lv2.categories?.length || 0) + "行（其余升序）";
+  if (!trendChart || !barChart) return;
+  trendChart.setOption(trendOption(v.trend), true);
+  barChart.resize();
+  barChart.setOption(barOption(v.lv2), true);
+}
+
+["DUN-WEEK", "DUN-DAY", "DUN-TIME"].forEach(d => {
+  const btn = document.createElement("button");
+  btn.textContent = d;
+  if (d === dimension) btn.className = "on";
+  btn.onclick = () => {
+    dimension = d;
+    document.querySelectorAll(".dims button").forEach(b => b.classList.toggle("on", b.textContent === d));
+    if (STATIC_BY_FIGURE) applyFigureRows();
+  };
+  document.getElementById("dim-btns").appendChild(btn);
+});
+
+document.getElementById("f-period")?.addEventListener("change", () => {
+  const sel = document.getElementById("f-org");
+  if (sel) sel.value = "";
+  FILTERS.organizationCode = "";
+  refresh();
+});
+document.getElementById("f-org")?.addEventListener("change", () => {
+  FILTERS.organizationCode = document.getElementById("f-org")?.value ?? "";
+  refresh();
+});
+document.getElementById("btn-refresh")?.addEventListener("click", loadStaticSnapshot);
+
+if (initCharts()) {
+  loadStaticSnapshot();
+}
+window.addEventListener("resize", () => {
+  trendChart?.resize();
+  barChart?.resize();
+});
+</script>
+</body>
+</html>
