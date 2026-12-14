@@ -73,6 +73,10 @@ async function load() {
   clampPage()
 }
 
+function openBoard(id: number) {
+  window.location.href = `/yunying-visual.html?id=${id}`
+}
+
 async function create() {
   loading.value = true
   error.value = ''
@@ -345,6 +349,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
                     <template v-else>
                       <button @click="router.push(`/designer/${report.id}`)">设计</button>
                       <button @click="router.push(`/preview/${report.id}`)">预览</button>
+                      <button v-if="report.name.includes('运营一致性')" @click="openBoard(report.id)">看板</button>
                       <button @click="duplicate(report.id)">复制</button>
                     </template>
                   </div>

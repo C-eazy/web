@@ -102,6 +102,10 @@
     <article class="card"><div id="prior" class="chart"></div></article>
   </main>
   <script>
+    function reportId() {
+      return new URLSearchParams(location.search).get("id") || "15";
+    }
+
     const weeks = ["w1","w2","w3","w4","w5","w6","w7","w8","w9"];
     const weekLabels = ["W1","W2","W3","W4","W5","W6","W7","W8","W9"];
     const months = ["m1","m2","m3","m4","m5","m6"];
@@ -357,7 +361,7 @@
     async function load(period) {
       const status = document.getElementById("status");
       status.textContent = "正在取数…";
-      const response = await fetch("/api/reports/15/preview", {
+      const response = await fetch(`/api/reports/${reportId()}/preview`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ params: { planning_period_code: period } })
@@ -380,9 +384,10 @@
     });
 
     (async () => {
-      const report = await (await fetch("/api/reports/15")).json();
+      const report = await (await fetch(`/api/reports/${reportId()}`)).json();
       const param = (report.template.params || []).find((item) => item.name === "planning_period_code");
-      const periods = await (await fetch("/periods")).json();
+      const periodsResponse = await fetch(`/api/reports/${reportId()}/periods`);
+      const periods = periodsResponse.ok ? await periodsResponse.json() : [];
       const period = document.getElementById("period");
       const values = periods.length ? periods : [param?.defaultValue || "W-20261207"];
       period.innerHTML = values.map((code) => `<option value="${code}">${code}</option>`).join("");
