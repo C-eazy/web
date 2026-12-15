@@ -72,7 +72,17 @@ export const api = {
   updateDataset: (id: number, payload: { name: string; datasourceId?: number | null; sql: string; kind?: string }) =>
     request<Dataset>(`/api/datasets/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteDataset: (id: number) => request<void>(`/api/datasets/${id}`, { method: 'DELETE' }),
-  runDataset: (id: number) => request<QueryResult>(`/api/datasets/${id}/run`, { method: 'POST' }),
+  runDataset: (
+    id: number,
+    params?: Record<string, string>,
+    body?: Record<string, string | null>,
+  ) => {
+    const query = params && Object.keys(params).length ? `?${new URLSearchParams(params).toString()}` : ''
+    return request<QueryResult>(`/api/datasets/${id}/run${query}`, {
+      method: 'POST',
+      body: body ? JSON.stringify(body) : undefined,
+    })
+  },
 }
 
 export async function downloadReport(id: number, kind: 'excel' | 'pdf' = 'excel', params: Record<string, string> = {}) {
