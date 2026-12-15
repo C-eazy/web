@@ -8,6 +8,8 @@ export interface ReportSummary {
   updatedAt: string
   categoryId?: number | null
   deletedAt?: string | null
+  kind?: 'sheet' | 'board' | string | null
+  entryPath?: string | null
 }
 
 export interface ReportDetail extends ReportSummary {

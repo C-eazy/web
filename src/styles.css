@@ -373,6 +373,19 @@ label.mini input { width: 52px; }
 .card b { display: block; color: var(--color-heading); }
 .help { color: var(--color-muted-foreground); font-size: 12px; line-height: 1.5; }
 .chips { flex-wrap: wrap; margin-top: var(--space-2); }
+.kind-tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 20px;
+  background: #e8eef8;
+  color: #334155;
+}
+.kind-tag.board { background: #eef2ff; color: #3730a3; }
+.board-locked { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); margin: var(--space-5); }
+.board-locked h2 { margin: 0; font-size: 18px; color: var(--color-heading); }
 .chip {
   border: 1px dashed var(--color-secondary);
   background: #eff6ff;

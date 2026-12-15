@@ -27,7 +27,9 @@
     const tabs = document.getElementById("tabs");
     const view = document.getElementById("view");
     const query = document.getElementById("query");
-    let currentPage = pages[0][1];
+    const requested = new URLSearchParams(location.search).get("tab") || pages[0][1];
+    const start = pages.some(([, src]) => src === requested) ? requested : pages[0][1];
+    let currentPage = start;
     function iframeSrc(src) {
       const q = typeof MpoQueryBar !== "undefined" ? MpoQueryBar.queryStringFromFilters() : "embed=1";
       const join = src.includes("?") ? "&" : "?";
@@ -41,18 +43,18 @@
     window.refreshMpoIframe = function () {
       openTab(currentPage);
     };
-    pages.forEach(([label, src], index) => {
+    pages.forEach(([label, src]) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = label;
-      if (index === 0) btn.className = "on";
+      if (src === start) btn.className = "on";
       btn.onclick = () => {
         tabs.querySelectorAll("button").forEach((item) => item.classList.toggle("on", item === btn));
         openTab(src);
       };
       tabs.appendChild(btn);
     });
-    openTab(pages[0][1]);
+    openTab(start);
   </script>
 </body>
 </html>

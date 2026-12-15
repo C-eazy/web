@@ -21,10 +21,10 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 
 export const api = {
   listReports: () => request<ReportSummary[]>('/api/reports'),
-  createReport: (name: string, description: string, categoryId?: number | null) =>
+  createReport: (name: string, description: string, categoryId?: number | null, kind?: string | null, entryPath?: string | null) =>
     request<ReportDetail>('/api/reports', {
       method: 'POST',
-      body: JSON.stringify({ name, description, categoryId: categoryId ?? null }),
+      body: JSON.stringify({ name, description, categoryId: categoryId ?? null, kind: kind ?? 'sheet', entryPath: entryPath ?? null }),
     }),
   getReport: (id: number) => request<ReportDetail>(`/api/reports/${id}`),
   updateReport: (id: number, payload: { name: string; description?: string | null; template: Template }) =>

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
+import { boardEntry, boardHref, isBoard } from '../reportKind'
 import type { Category, ReportSummary } from '../types'
 
 const pageSize = 10
@@ -77,8 +78,9 @@ async function load() {
   clampPage()
 }
 
-function openBoard(id: number) {
-  window.location.href = `/yunying-visual.html?id=${id}`
+function openReportBoard(report: ReportSummary) {
+  const href = boardHref(report)
+  if (href) window.location.href = href
 }
 
 async function create() {
@@ -100,7 +102,13 @@ async function duplicate(id: number) {
   try {
     const detail = await api.getReport(id)
     const copyName = `${detail.name} 副本`.slice(0, 128)
-    const created = await api.createReport(copyName, detail.description ?? '', detail.categoryId ?? null)
+    const created = await api.createReport(
+      copyName,
+      detail.description ?? '',
+      detail.categoryId ?? null,
+      isBoard(detail) ? 'board' : 'sheet',
+      boardEntry(detail),
+    )
     await api.updateReport(created.id, {
       name: copyName,
       description: detail.description,
@@ -346,8 +354,8 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
       </aside>
       <main class="list-wrap">
         <div v-if="!recycle" class="inline">
-          <button class="primary" :disabled="loading" @click="create">新建报表</button>
-          <button type="button" :disabled="!selected.length" @click="openMove">移动</button>
+          <button class="primary" :disabled="loading" @click="create">新建</button>
+          <button class="primary" :disabled="!selected.length" @click="openMove">移动</button>
           <button type="button" class="danger" :disabled="!selected.length" @click="removeSelected">删除</button>
         </div>
         <section class="panel">
@@ -357,6 +365,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
                 <th v-if="!recycle"><input type="checkbox" :checked="pageAllChecked" aria-label="选择本页" @change="togglePage(($event.target as HTMLInputElement).checked)" /></th>
                 <th>名称</th>
                 <th>分类</th>
+                <th>类型</th>
                 <th>说明</th>
                 <th>{{ recycle ? '删除时间' : '更新时间' }}</th>
                 <th></th>
@@ -364,12 +373,13 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
             </thead>
             <tbody>
               <tr v-if="pageRows.length === 0">
-                <td :colspan="recycle ? 5 : 6" class="muted">{{ recycle ? '回收站是空的。' : '还没有报表。' }}</td>
+                <td :colspan="recycle ? 6 : 7" class="muted">{{ recycle ? '回收站是空的。' : '还没有报表。' }}</td>
               </tr>
               <tr v-for="report in pageRows" :key="report.id">
                 <td v-if="!recycle"><input type="checkbox" :checked="selected.includes(report.id)" :aria-label="`选择${report.name}`" @change="toggle(report.id, ($event.target as HTMLInputElement).checked)" /></td>
                 <td>{{ report.name }}</td>
                 <td>{{ categoryLabel(report.categoryId) }}</td>
+                <td><span class="kind-tag" :class="{ board: isBoard(report) }">{{ isBoard(report) ? '可视化看板' : '普通报表' }}</span></td>
                 <td>{{ report.description }}</td>
                 <td>{{ recycle ? report.deletedAt : report.updatedAt }}</td>
                 <td>
@@ -379,9 +389,9 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
                       <button class="danger" @click="purge(report.id)">彻底删除</button>
                     </template>
                     <template v-else>
-                      <button @click="router.push(`/designer/${report.id}`)">设计</button>
-                      <button @click="router.push(`/preview/${report.id}`)">预览</button>
-                      <button v-if="report.name.includes('运营一致性')" @click="openBoard(report.id)">看板</button>
+                      <button v-if="!isBoard(report)" @click="router.push(`/designer/${report.id}`)">设计</button>
+                      <button v-if="!isBoard(report)" @click="router.push(`/preview/${report.id}`)">预览</button>
+                      <button v-if="boardHref(report)" @click="openReportBoard(report)">看板</button>
                       <button @click="duplicate(report.id)">复制</button>
                     </template>
                   </div>

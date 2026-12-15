@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import GridView from '../components/GridView.vue'
 import { api } from '../api'
+import { boardHref } from '../reportKind'
 import type { Dataset, Datasource, QueryResult } from '../types'
 import {
   cellKey,
@@ -37,6 +38,7 @@ import {
 const route = useRoute()
 const router = useRouter()
 const id = computed(() => Number(route.params.id))
+const lockedBoard = ref<string | null>(null)
 const name = ref('')
 const description = ref('')
 const template = ref<Template | null>(null)
@@ -692,6 +694,10 @@ async function showTableColumns(table: string) {
   }
 }
 
+function openBoard() {
+  if (lockedBoard.value) window.location.href = lockedBoard.value
+}
+
 function paramTypeLabel(type: string) {
   if (type === 'number') return '数字'
   if (type === 'date') return '日期'
@@ -704,6 +710,12 @@ onMounted(async () => {
   window.addEventListener('keydown', onKey)
   try {
     const report = await api.getReport(id.value)
+    const href = boardHref(report)
+    if (href) {
+      name.value = report.name
+      lockedBoard.value = href
+      return
+    }
     name.value = route.query.new === '1' ? '' : report.name
     description.value = report.description ?? ''
     template.value = normalizeTemplate(report.template)
@@ -728,14 +740,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   <div class="page">
     <header class="topbar">
       <a href="#" @click.prevent="router.push('/reports')">报表设计</a>
-      <input v-model="name" placeholder="报表名称" aria-label="报表名称" />
+      <strong v-if="lockedBoard">{{ name }}</strong>
+      <input v-else v-model="name" placeholder="报表名称" aria-label="报表名称" />
       <span class="spacer"></span>
-      <button @click="save">保存</button>
-      <button class="primary" @click="preview">预览</button>
+      <template v-if="!lockedBoard">
+        <button @click="save">保存</button>
+        <button class="primary" @click="preview">预览</button>
+      </template>
     </header>
     <p v-if="error" class="banner">{{ error }}</p>
     <p v-else-if="notice" class="banner ok">{{ notice }}</p>
-    <div v-if="template" class="designer-body">
+    <section v-if="lockedBoard" class="panel board-locked">
+      <h2>可视化看板暂不支持设计器</h2>
+      <p class="muted">打开看板查看这张报表。</p>
+      <div class="inline">
+        <button class="primary" type="button" @click="openBoard">打开看板</button>
+        <button type="button" @click="router.push('/reports')">返回列表</button>
+      </div>
+    </section>
+    <div v-else-if="template" class="designer-body">
       <aside class="side">
         <div class="tabs">
           <button :class="{ active: tab === 'dataset' }" @click="tab = 'dataset'">数据集</button>
