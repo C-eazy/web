@@ -12,6 +12,10 @@ const categoryFilter = ref('all')
 const rootOpen = ref(true)
 const menu = ref<{ x: number; y: number; id: number | null; mode: 'actions' | 'name'; draft: string; action: 'add' | 'edit' } | null>(null)
 const selected = ref<number[]>([])
+const moveDialog = ref<HTMLDialogElement | null>(null)
+const moveTarget = ref('')
+const moveError = ref('')
+const moving = ref(false)
 const expanded = ref<Record<number, boolean>>({})
 const recycle = ref(false)
 const error = ref('')
@@ -214,14 +218,42 @@ async function removeCategory(id: number) {
   }
 }
 
-async function moveSelected() {
-  if (!selected.value.length || categoryFilter.value === 'all') return
-  error.value = ''
+function openMove() {
+  if (!selected.value.length || moving.value) return
+  closeMenu()
+  moveTarget.value = ''
+  moveError.value = ''
+  moveDialog.value?.showModal()
+}
+
+function closeMove() {
+  if (moving.value) return
+  moveDialog.value?.close()
+}
+
+function onMoveCancel(event: Event) {
+  if (moving.value) event.preventDefault()
+}
+
+function onMoveBackdrop(event: MouseEvent) {
+  if (event.target === moveDialog.value) closeMove()
+}
+
+async function confirmMove() {
+  if (!selected.value.length || moveTarget.value === '' || moving.value) return
+  moveError.value = ''
+  moving.value = true
+  const categoryId = moveTarget.value === 'none' ? null : Number(moveTarget.value)
   try {
-    await api.moveReports(selected.value, categoryFilter.value === 'none' ? null : Number(categoryFilter.value))
+    await api.moveReports(selected.value, categoryId)
+    categoryFilter.value = categoryId == null ? 'none' : String(categoryId)
+    moveTarget.value = ''
+    moveDialog.value?.close()
     await load()
   } catch (err) {
-    error.value = err instanceof Error ? err.message : '移动失败'
+    moveError.value = err instanceof Error ? err.message : '移动失败'
+  } finally {
+    moving.value = false
   }
 }
 
@@ -315,7 +347,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
       <main class="list-wrap">
         <div v-if="!recycle" class="inline">
           <button class="primary" :disabled="loading" @click="create">新建报表</button>
-          <button type="button" :disabled="!selected.length || categoryFilter === 'all'" @click="moveSelected">移动</button>
+          <button type="button" :disabled="!selected.length" @click="openMove">移动</button>
           <button type="button" class="danger" :disabled="!selected.length" @click="removeSelected">删除</button>
         </div>
         <section class="panel">
@@ -365,5 +397,28 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
         </section>
       </main>
     </div>
+    <dialog ref="moveDialog" class="move-dialog" aria-labelledby="move-title" @click="onMoveBackdrop" @cancel="onMoveCancel">
+      <div class="move-dialog-card">
+        <h2 id="move-title">移动到</h2>
+        <p class="muted">已选 {{ selected.length }} 张报表</p>
+        <div class="move-folders" role="listbox" aria-label="文件夹">
+          <button type="button" class="tree-node" role="option" :aria-selected="moveTarget === 'none'" :class="{ active: moveTarget === 'none' }" @click="moveTarget = 'none'">
+            <span class="tree-caret"></span>
+            <svg class="folder-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5A1.5 1.5 0 0 1 3 2h3.2L7.5 3.6H13A1.5 1.5 0 0 1 14.5 5.1v6.8a1.5 1.5 0 0 1-1.5 1.5H3a1.5 1.5 0 0 1-1.5-1.5z" /></svg>
+            <span>未分类</span>
+          </button>
+          <button v-for="folder in folderRows" :key="folder.id" type="button" class="tree-node" role="option" :aria-selected="moveTarget === String(folder.id)" :class="{ active: moveTarget === String(folder.id) }" :style="{ paddingLeft: `${8 + folder.depth * 16}px` }" @click="moveTarget = String(folder.id)">
+            <span class="tree-caret"></span>
+            <svg class="folder-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5A1.5 1.5 0 0 1 3 2h3.2L7.5 3.6H13A1.5 1.5 0 0 1 14.5 5.1v6.8a1.5 1.5 0 0 1-1.5 1.5H3a1.5 1.5 0 0 1-1.5-1.5z" /></svg>
+            <span>{{ folder.name }}</span>
+          </button>
+        </div>
+        <p v-if="moveError" class="banner">{{ moveError }}</p>
+        <div class="inline move-actions">
+          <button type="button" :disabled="moving" @click="closeMove">取消</button>
+          <button type="button" class="primary" :disabled="moveTarget === '' || moving" @click="confirmMove">确定</button>
+        </div>
+      </div>
+    </dialog>
   </div>
 </template>

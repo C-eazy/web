@@ -228,6 +228,44 @@ label.mini input { width: 52px; }
 .tree-menu svg { width: 14px; height: 14px; fill: none; stroke: #64748b; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .tree-menu-form { display: flex; flex-direction: column; gap: 6px; padding: 4px; }
 .tree-menu-form input { min-width: 0; }
+.move-dialog {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  max-width: calc(100vw - 32px);
+}
+.move-dialog::backdrop { background: rgb(15 23 42 / 35%); }
+.move-dialog-card {
+  width: min(360px, calc(100vw - 32px));
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 16px 40px rgb(15 23 42 / 18%);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.move-dialog-card h2 { margin: 0; font-size: 16px; color: var(--color-heading); }
+.move-dialog-card .muted,
+.move-dialog-card .banner { margin: 0; }
+.move-folders {
+  max-height: 280px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 4px;
+}
+.move-folders .tree-node {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.move-actions { justify-content: flex-end; }
 .pager {
   display: flex;
   align-items: center;
