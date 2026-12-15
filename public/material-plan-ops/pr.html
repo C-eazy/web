@@ -9,66 +9,28 @@
 <body>
   <div id="app"></div>
   <script src="panel.js"></script>
+  <script src="query-params.js"></script>
+  <script src="query-api.js"></script>
+  <script src="data-config.js"></script>
+  <script src="board-assembler.js"></script>
   <script>
-    const weeks = ["W-20261005", "W-20261012", "W-20261019", "W-20261026", "W-20261102", "W-20261109", "W-20261116", "W-20261123", "W-20261130"];
-    Board.mount({
-      title: "PR直接释放率",
-      kpi: "64.2%",
-      meta: "9个期次 · 98,179条建议 PR",
-      topLabel: "TOP3 计划员 · 区间",
-      topStack: true,
-      tops: [
-        { name: "ZK-MC33", value: 0 },
-        { name: "o-tom.pang", value: 0 },
-        { name: "qiquao.li", value: 0 }
-      ],
-      charts: [
-        {
-          sub: "上：按期次趋势；中：按计划员释放率从高到低；下：各计划员释放率趋势",
-          rules: [
-            "期次释放率 = 该期次「不调整释放 PR 条数」÷ 该期次「建议 PR 总条数」",
-            "区间总释放率 = Σ「不调整释放 PR 条数」÷ Σ「建议 PR 总条数」",
-            "统计范围：所选日期区间内全球计划期次，可按组织筛选",
-            "剔除规则：zixiang.wu、xingxing.huang、xiaohua.ao、tommy.long、meixia.liu、lily.xiong、johnny.huang、hunter.cheung、hongyi.fang、duke.chen",
-            "计划员为空保留并归入「未指定计划员」",
-            "数据源：MrpPrReleaseRates（releasePrCnt / totalPrCnt）"
-          ],
-          chartLabel: "BY计划期次",
-          chart: {
-            name: "直接释放率",
-            categories: weeks,
-            data: [48, 65, 35, 72, 88, 62, 52, 62, 70],
-            min: 0,
-            max: 100
-          }
-        },
-        {
-          title: "BY计划员 · 释放率从高到低",
-          chart: {
-            type: "bar",
-            horizontal: true,
-            name: "释放率",
-            categories: ["ronni.chi", "anna.li", "ben.wu", "qiquao.li", "chen.yu", "o-tom.pang", "ZK-MC33", "未指定计划员"],
-            data: [92, 81, 74, 66, 58, 41, 28, 12],
-            min: 0,
-            max: 100
-          }
-        },
-        {
-          title: "BY计划员 · 释放率趋势",
-          chart: {
-            categories: weeks,
-            min: 0,
-            max: 100,
-            series: [
-              { name: "ronni.chi", data: [70, 78, 62, 84, 91, 88, 80, 76, 82] },
-              { name: "qiquao.li", data: [40, 55, 28, 60, 66, 58, 49, 52, 61] },
-              { name: "ZK-MC33", data: [22, 30, 12, 26, 28, 24, 18, 20, 25] }
-            ]
-          }
+    async function main() {
+      const params = QueryParams.fromSearch();
+      const id = MpoDataConfig.datasets.pr;
+      const body = { start_date: params.start_date, end_date: params.end_date };
+      if (params.organization_code) body.organization_code = params.organization_code;
+      try {
+        const { rows } = await QueryApi.runDataset(id, body);
+        if (!rows.length) {
+          document.getElementById("app").innerHTML = '<p class="meta">当前条件下无数据</p>';
+          return;
         }
-      ]
-    });
+        Board.mount(BoardAssembler.buildPr(rows));
+      } catch (e) {
+        document.getElementById("app").innerHTML = '<p class="meta">加载失败：' + e.message + "</p>";
+      }
+    }
+    main();
   </script>
 </body>
 </html>

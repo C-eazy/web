@@ -10,60 +10,23 @@
 <body>
   <div id="app"></div>
   <script src="panel.js"></script>
+  <script src="query-params.js"></script>
+  <script src="query-api.js"></script>
+  <script src="data-config.js"></script>
+  <script src="board-assembler.js"></script>
   <script>
-    const color = (rate) => (rate >= 70 ? "#e6c14a" : rate >= 30 ? "#e07a3d" : "#d64545");
-    const rows = [
-      ["结构件", 6545, 79.91],
-      ["PCB", 434, 73.34],
-      ["镜头模组", 13, 90.13],
-      ["[BP]华南IC", 1, 0],
-      ["[BP]可单独下工序的PCBA", 3, 0],
-      ["车载抱箍", 1, 0],
-      ["玻璃类", 1, 0],
-      ["金属", 1, 0],
-      ["成品", 1, 9.2],
-      ["IGBT", 1, 12.63],
-      ["射频线缆", 1, 19.25],
-      ["[BP]成品", 1, 19.9],
-      ["[BP]存储器IC", 5, 28.84],
-      ["纸托", 1, 36.87]
-    ].map(([name, count, rate]) => ({ name, count, rate, color: color(rate) }));
-    Board.mount({
-      title: "物料需求满足率",
-      kpi: "81.87%",
-      meta: "2026-10 · 12,811颗料号（分母≥5,000）· 中位数 100.00%",
-      charts: [
-        {
-          title: "物料需求满足率",
-          sub: "分子=末期次RECEIVE； 分母 = 前期次本期预测总量；L3/整体取各料号满足率算术平均；",
-          rulesLine: true,
-          rulesLabel: "计算口径",
-          rules: [
-            "分子 = 该月固定窗口最后一期次的 RECEIVE 合计",
-            "分母 = 该月固定窗口第一期次的本期预测总量",
-            "本期预测总量 = Σ RECEIVE[窗口起始日, 期次起始日) + Σ MRP_ADJ[期次起始日, 窗口结束日]",
-            "满足率 = min(分子 ÷ 分母, 100%)；L3/整体取各料号满足率的算术平均",
-            "固定窗口：10月 2026-09-28–2026-10-26；11月 2026-11-02–2026-11-23；12月 2026-11-30–2026-12-28。分母 < 5,000 的料号不纳入计算"
-          ],
-          chartLabel: "LV2 · 各 L3 品类满足率",
-          chartMeta: "209 个 L3 品类 · 固定前 4 类 + 其余升序",
-          table: {
-            headers: ["L3品类", "料号数"],
-            rows: rows.map((row) => [row.name, row.count])
-          },
-          chart: {
-            type: "bar",
-            horizontal: true,
-            rowHeight: 36,
-            hideCategoryAxis: true,
-            categories: rows.map((row) => row.name),
-            data: rows.map((row) => ({ value: row.rate, count: row.count, itemStyle: { color: row.color } })),
-            min: 0,
-            max: 100
-          }
-        }
-      ]
-    });
+    async function main() {
+      const params = QueryParams.fromSearch();
+      const body = { start_date: params.start_date, end_date: params.end_date };
+      if (params.organization_code) body.organization_code = params.organization_code;
+      try {
+        const { rows } = await QueryApi.runDataset(MpoDataConfig.datasets.fulfill, body);
+        Board.mount(BoardAssembler.buildFulfill(rows));
+      } catch (e) {
+        document.getElementById("app").innerHTML = '<p class="meta">加载失败：' + e.message + "</p>";
+      }
+    }
+    main();
   </script>
 </body>
 </html>

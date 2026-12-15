@@ -72,7 +72,7 @@
 </head>
 <body>
   <h1>手工RP统计</h1>
-  <p class="hint">静态预览 · 总指标照照片；月度表与柱图同一套月份，后 10 个月为示意 · 不请求接口</p>
+  <p class="hint">数据来自 report-studio 数据集 mpo_manual_rp_stat</p>
   <section class="panel" id="board-filter">
     <div class="filters">
       <label>开始日期<input id="d-start" type="date" value="2026-04-01" /></label>
@@ -107,26 +107,47 @@
       <tbody id="rows"></tbody>
     </table>
   </section>
+  <script src="query-params.js"></script>
+  <script src="query-api.js"></script>
+  <script src="data-config.js"></script>
+  <script src="board-assembler.js"></script>
   <script>
-  const MONTHS = [
-      { month: "2026-04", lines: 249, docs: 139, qty: 23928577 },
-      { month: "2026-05", lines: 581, docs: 242, qty: 49145419 },
-      { month: "2026-06", lines: 743, docs: 292, qty: 97573270 },
-      { month: "2026-07", lines: 2641, docs: 475, qty: 13069638595 },
-      // shortcut: 后 10 个月申请行数同柱图；单据数/需求数量按 2026-06 行数比例示意
-      { month: "2026-08", lines: 710, docs: 280, qty: 93240000 },
-      { month: "2026-09", lines: 856, docs: 337, qty: 112413000 },
-      { month: "2026-10", lines: 792, docs: 312, qty: 104009000 },
-      { month: "2026-11", lines: 688, docs: 271, qty: 90351000 },
-      { month: "2026-12", lines: 0, docs: 0, qty: 0 },
-      { month: "2027-01", lines: 0, docs: 0, qty: 0 },
-      { month: "2027-02", lines: 0, docs: 0, qty: 0 },
-      { month: "2027-03", lines: 0, docs: 0, qty: 0 },
-      { month: "2027-05", lines: 0, docs: 0, qty: 0 },
-      { month: "2027-08", lines: 0, docs: 0, qty: 0 }
-    ];
+  let MONTHS = [];
     const fmt = (n) => Number(n).toLocaleString("en-US");
     let chart;
+    let headKpi = "—";
+    let headMeta = "";
+
+    function rowsToMonths(rows) {
+      const g = BoardAssembler.norm(rows);
+      const months = g
+        .filter((r) => r.grain === "month_stat")
+        .sort((a, b) => a.sort_no - b.sort_no)
+        .map((r) => ({
+          month: r.bucket_key,
+          lines: Number(r.metric_num),
+          docs: Number(r.metric_num2),
+          qty: (r.attrs && r.attrs.qty) || 0
+        }));
+      const sumLines = months.reduce((s, m) => s + m.lines, 0);
+      const sumDocs = months.reduce((s, m) => s + m.docs, 0);
+      const sumQty = months.reduce((s, m) => s + m.qty, 0);
+      headKpi = fmt(sumLines);
+      headMeta = fmt(sumDocs) + "张单据 · " + fmt(months.filter((m) => m.lines > 0).length) + "个月有申请 · 需求数量 " + fmt(sumQty);
+      return months;
+    }
+
+    async function loadData() {
+      const url = QueryParams.fromSearch();
+      const start = document.getElementById("d-start").value || url.start_date;
+      const end = document.getElementById("d-end").value || url.end_date;
+      const body = { start_date: start, end_date: end };
+      if (url.organization_code) body.organization_code = url.organization_code;
+      const { rows } = await QueryApi.runDataset(MpoDataConfig.datasets.manual_rp, body);
+      MONTHS = rowsToMonths(rows);
+      document.querySelector(".topbar .value").textContent = headKpi;
+      document.querySelector(".topbar .meta").textContent = headMeta;
+    }
 
     function visible() {
       const start = document.getElementById("d-start").value || "0000-01-01";
@@ -134,7 +155,13 @@
       return MONTHS.filter((row) => row.month + "-01" >= start.slice(0, 7) + "-01" && row.month + "-01" <= end);
     }
 
-    function render() {
+    async function render() {
+      try {
+        await loadData();
+      } catch (e) {
+        document.querySelector(".hint").textContent = "加载失败：" + e.message;
+        return;
+      }
       const rows = visible();
       document.getElementById("rows").innerHTML = rows
         .map((row) => "<tr><td>" + row.month + "</td><td>" + fmt(row.lines) + "</td><td>" + fmt(row.docs) + "</td><td>" + fmt(row.qty) + "</td></tr>")
@@ -174,7 +201,7 @@
       chart = echarts.init(document.getElementById("bars"));
       window.addEventListener("resize", () => chart.resize());
     }
-    document.getElementById("btn-refresh").onclick = render;
+    document.getElementById("btn-refresh").onclick = () => render();
     render();
   </script>
 </body>

@@ -7,7 +7,7 @@
 </head>
 <body>
   <h1>物料计划运营看板</h1>
-  <p class="subhead">MRP计划 / 叫料计划改善 · 查询条在切 Tab 时保持不动</p>
+  <p class="subhead">MRP计划 / 叫料计划改善</p>
   <section class="panel" id="query"></section>
   <nav class="tabs" id="tabs"></nav>
   <iframe id="view" title="指标页"></iframe>
@@ -27,13 +27,20 @@
     const tabs = document.getElementById("tabs");
     const view = document.getElementById("view");
     const query = document.getElementById("query");
-    function withEmbed(src) {
-      return src + (src.includes("?") ? "&" : "?") + "embed=1";
+    let currentPage = pages[0][1];
+    function iframeSrc(src) {
+      const q = typeof MpoQueryBar !== "undefined" ? MpoQueryBar.queryStringFromFilters() : "embed=1";
+      const join = src.includes("?") ? "&" : "?";
+      return src + join + q;
     }
     function openTab(src) {
-      view.src = withEmbed(src);
+      currentPage = src;
+      view.src = iframeSrc(src);
       query.classList.toggle("hidden", src.includes("fulfill.html"));
     }
+    window.refreshMpoIframe = function () {
+      openTab(currentPage);
+    };
     pages.forEach(([label, src], index) => {
       const btn = document.createElement("button");
       btn.type = "button";

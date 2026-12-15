@@ -8,10 +8,37 @@
     '<button type="button" class="btn" id="q-search">查询</button>' +
     '<button type="button" class="btn ghost" id="q-reset">重置</button>' +
     "</div>";
-  // shortcut: 静态页，查询不改 iframe 里的数字，只保留这里的条件
+
+  function readFilters() {
+    return {
+      start_date: document.getElementById("q-start").value,
+      end_date: document.getElementById("q-end").value,
+      organization_code: document.getElementById("q-org").value
+    };
+  }
+
+  function queryStringFromFilters() {
+    const f = readFilters();
+    const q = new URLSearchParams();
+    q.set("embed", "1");
+    q.set("start_date", f.start_date);
+    q.set("end_date", f.end_date);
+    if (f.organization_code) q.set("organization_code", f.organization_code);
+    return q.toString();
+  }
+
+  window.MpoQueryBar = {
+    readFilters,
+    queryStringFromFilters
+  };
+
   document.getElementById("q-reset").onclick = () => {
     document.getElementById("q-start").value = "2026-10-01";
     document.getElementById("q-end").value = "2026-12-09";
     document.getElementById("q-org").value = "";
+  };
+
+  document.getElementById("q-search").onclick = () => {
+    if (typeof window.refreshMpoIframe === "function") window.refreshMpoIframe();
   };
 })();

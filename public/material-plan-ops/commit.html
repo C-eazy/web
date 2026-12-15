@@ -9,33 +9,23 @@
 <body>
   <div id="app"></div>
   <script src="panel.js"></script>
+  <script src="query-params.js"></script>
+  <script src="query-api.js"></script>
+  <script src="data-config.js"></script>
+  <script src="board-assembler.js"></script>
   <script>
-    // shortcut: 有柱的高度按照片目测，空周桶按照片补 0
-    const categories = ["10-12", "10-14", "10-16", "10-18", "10-21", "10-23", "10-27", "10-30", "11-03", "11-06", "11-07", "11-13", "11-17", "11-19", "11-21", "11-24", "11-26", "11-28", "11-30", "12-02", "12-04", "12-06", "12-08", "12-10", "12-12"];
-    const spikes = { "11-24": 1000, "11-30": 3800, "12-02": 500, "12-04": 2200, "12-08": 400 };
-    Board.mount({
-      title: "物料承诺达成率",
-      kpi: "1622.54%",
-      meta: "6个周桶可计算",
-      topLabel: "TOP物料",
-      topDash: true,
-      tops: [
-        { name: "镜头模组", value: 4685 },
-        { name: "一级料（电脑）", value: 295349.17 },
-        { name: "PCB", value: 15877.38 },
-        { name: "结构件", value: 60858.9 }
-      ],
-      chartTitle: "物料承诺达成率",
-      sub: "实际到料 ÷ MIN(供应商承诺, 叫料计划)，按周桶",
-      chart: {
-        type: "bar",
-        color: "#3dd68c",
-        categories,
-        data: categories.map((day) => spikes[day] || 0),
-        min: 0,
-        max: 4000
+    async function main() {
+      const params = QueryParams.fromSearch();
+      const body = { start_date: params.start_date, end_date: params.end_date };
+      if (params.organization_code) body.organization_code = params.organization_code;
+      try {
+        const { rows } = await QueryApi.runDataset(MpoDataConfig.datasets.commit, body);
+        Board.mount(BoardAssembler.buildCommit(rows));
+      } catch (e) {
+        document.getElementById("app").innerHTML = '<p class="meta">加载失败：' + e.message + "</p>";
       }
-    });
+    }
+    main();
   </script>
 </body>
 </html>

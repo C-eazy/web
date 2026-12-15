@@ -9,50 +9,23 @@
 <body>
   <div id="app"></div>
   <script src="panel.js"></script>
+  <script src="query-params.js"></script>
+  <script src="query-api.js"></script>
+  <script src="data-config.js"></script>
+  <script src="board-assembler.js"></script>
   <script>
-    // shortcut: 折线点按照片目测，总指标 20.21% 是读清的；W-20261130 按末段回升补了一个点
-    const weeks = ["W-20261005", "W-20261012", "W-20261019", "W-20261026", "W-20261102", "W-20261109", "W-20261116", "W-20261123", "W-20261130"];
-    Board.mount({
-      title: "物料计划波动率",
-      kpi: "20.21%",
-      meta: "W-20261116 - 2026-11-16 · 整体趋势",
-      charts: [
-        {
-          title: "物料计划波动率",
-          sub: "按业务大类·合伙人大组·业务分组逐层展示；单料号波动同波动率1规则",
-          rulesTitle: "LV1·BY计划期次波动率",
-          rulesMeta: weeks.length + "个期次 · 整体趋势",
-          rulesLabel: "LV1取值口径与剔除规则",
-          rules: [
-            "本期总量 = Σ RECEIVE[窗口起始日, 期次起始日] + Σ MRP_ADJ[期次起始日, 窗口结束日]",
-            "上期总量 = 同一固定窗口内上一期次的本期总量（不得为月比较）",
-            "单颗料号波动率 = |本期总量 - 上期总量| ÷ 上期总量（上期 ≤ 0 不计算）",
-            "剔除规则 1：本期预测总量 < 500 pcs 或上期预测总量 < 500 pcs 的料号不纳入计算",
-            "剔除规则 2：料号不以 YC 开头，且计划员编码含 YC 的料号不纳入计算",
-            "剔除规则 3：料号以 MC 开头，且业务大类为委外，且计划员为空的料号不纳入计算",
-            "汇总：LV3 业务分层 → 单料号波动率算术平均；LV2/LV1 逐层取下层平均",
-            "固定窗口：10月 2026-09-28–2026-10-26；11月 2026-11-02–2026-11-23；12月 2026-11-30–2026-12-28",
-            "数据源：MrpDemandMaterialWaveRates + 业务分类映射"
-          ],
-          chart: { categories: weeks, data: [78, 80, 55, 32, 48, 50, 22, 42, 46], min: 0, max: 100 }
-        },
-        {
-          // shortcut: 业务大类名称和曲线未读清，三条线为示意
-          title: "LV2 · BY业务大类波动率趋势",
-          sub: "3个业务大类 · " + weeks.length + "个期次",
-          chart: {
-            categories: weeks,
-            min: 0,
-            max: 100,
-            series: [
-              { name: "结构件", data: [72, 76, 50, 34, 44, 48, 24, 40, 44] },
-              { name: "PCB", data: [38, 42, 30, 18, 26, 32, 16, 22, 28] },
-              { name: "镜头模组", data: [58, 62, 44, 28, 36, 40, 20, 34, 38] }
-            ]
-          }
-        }
-      ]
-    });
+    async function main() {
+      const params = QueryParams.fromSearch();
+      const body = { start_date: params.start_date, end_date: params.end_date };
+      if (params.organization_code) body.organization_code = params.organization_code;
+      try {
+        const { rows } = await QueryApi.runDataset(MpoDataConfig.datasets.wave, body);
+        Board.mount(BoardAssembler.buildWave(rows));
+      } catch (e) {
+        document.getElementById("app").innerHTML = '<p class="meta">加载失败：' + e.message + "</p>";
+      }
+    }
+    main();
   </script>
 </body>
 </html>
