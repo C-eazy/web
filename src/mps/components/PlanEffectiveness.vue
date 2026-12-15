@@ -185,7 +185,7 @@
 
       <div class="mps-table-card mps-detail-card">
         <MpsFilterBar aria-label="物料明细筛选">
-          <MpsFilterCombobox v-model="filterCode" label="编码" placeholder="搜索编码" :options="codeFilterOptions" />
+          <MpsFilterSelect v-model="filterCode" label="编码" :options="codeFilterOptions" />
           <MpsFilterSelect v-model="filterDescription" label="描述" :options="descriptionFilterOptions" />
           <MpsFilterSelect v-model="filterProject" label="项目" :options="projectFilterOptions" />
           <MpsFilterSelect v-model="filterPlanner" label="计划员" :options="plannerFilterOptions" />
@@ -217,7 +217,6 @@ import MpsAnchorNav from './MpsAnchorNav.vue'
 import MpsFilterBar from './MpsFilterBar.vue'
 import MpsFilterCheckbox from './MpsFilterCheckbox.vue'
 import MpsFilterSelect from './MpsFilterSelect.vue'
-import MpsFilterCombobox from './MpsFilterCombobox.vue'
 import SectionTitle from './SectionTitle.vue'
 import { fmtInt, parseNumber } from '../calc'
 import { showMpsToast } from '../toast'

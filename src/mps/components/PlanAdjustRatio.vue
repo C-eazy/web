@@ -389,7 +389,7 @@
       <SectionTitle title="五、有调整的 SKU 明细" />
       <div class="mps-card mps-sku-card">
         <MpsFilterBar aria-label="SKU 明细筛选">
-          <MpsFilterCombobox v-model="skuCode" label="编码" placeholder="搜索编码" :options="skuCodeOptions" />
+          <MpsFilterSelect v-model="skuCode" label="编码" :options="skuCodeOptions" />
           <MpsFilterSelect v-model="skuFactory" label="计划工厂" :options="skuFactoryOptions" />
           <MpsFilterSelect v-model="skuDesc" label="描述" :options="skuDescOptions" />
           <MpsFilterSelect v-model="skuProject" label="项目" :options="skuProjectOptions" />
@@ -486,7 +486,6 @@ import LineChart, { type LineSeries } from './LineChart.vue'
 import MpsAnchorNav from './MpsAnchorNav.vue'
 import MpsFilterBar from './MpsFilterBar.vue'
 import MpsFilterSelect, { type FilterOption } from './MpsFilterSelect.vue'
-import MpsFilterCombobox from './MpsFilterCombobox.vue'
 import MpsPagination from './MpsPagination.vue'
 import SectionTitle from './SectionTitle.vue'
 import { fmtInt, fmtSignedInt, parseNumber } from '../calc'

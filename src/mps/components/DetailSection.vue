@@ -11,7 +11,7 @@
       <MpsFilterBar aria-label="波动明细筛选">
         <MpsFilterSelect v-model="productLine" label="产品线" :options="lineFilterOptions" />
         <MpsFilterSelect v-model="project" label="项目号" :options="projectFilterOptions" />
-        <MpsFilterInput v-model="keyword" label="编码" placeholder="输入编码" @keyup.enter="applyFilters" />
+        <MpsFilterSelect v-model="filterCode" label="编码" :options="codeFilterOptions" />
         <MpsFilterSelect v-model="description" label="描述" :options="descriptionFilterOptions" />
         <MpsFilterSelect v-model="planner" label="主计划员" :options="plannerFilterOptions" />
         <MpsFilterSelect v-model="volFilter" label="波动率" :options="volatilityFilterOptions" />
@@ -171,7 +171,6 @@
 import { computed, reactive, ref, watch } from 'vue'
 import SectionTitle from './SectionTitle.vue'
 import MpsFilterBar from './MpsFilterBar.vue'
-import MpsFilterInput from './MpsFilterInput.vue'
 import MpsFilterSelect from './MpsFilterSelect.vue'
 import MpsPagination from './MpsPagination.vue'
 import {
@@ -197,7 +196,7 @@ defineEmits<{
 
 const productLine = ref('all')
 const project = ref('all')
-const keyword = ref('')
+const filterCode = ref('all')
 const description = ref('all')
 const planner = ref('all')
 const volFilter = ref('all')
@@ -209,7 +208,7 @@ const pageSize = ref(30)
 const applied = reactive({
   productLine: 'all',
   project: 'all',
-  keyword: '',
+  code: 'all',
   description: 'all',
   planner: 'all',
   volFilter: 'all',
@@ -220,7 +219,7 @@ const applied = reactive({
 function applyFilters() {
   applied.productLine = productLine.value
   applied.project = project.value
-  applied.keyword = keyword.value
+  applied.code = filterCode.value
   applied.description = description.value
   applied.planner = planner.value
   applied.volFilter = volFilter.value
@@ -242,6 +241,9 @@ function uniqueOptions(values: string[], allLabel: string) {
 
 const projectFilterOptions = computed(() =>
   uniqueOptions(props.rows.map((row) => row.projectCode), '全部项目'),
+)
+const codeFilterOptions = computed(() =>
+  uniqueOptions(props.rows.map((row) => row.code), '全部编码'),
 )
 const descriptionFilterOptions = computed(() =>
   uniqueOptions(props.rows.map((row) => row.name), '全部描述'),
@@ -281,11 +283,10 @@ const weekHeaders = computed(() => [
 ])
 
 const filtered = computed(() => {
-  const keywordQuery = applied.keyword.trim().toLowerCase()
   const list = props.rows.filter((row) => {
     if (applied.productLine !== 'all' && row.productLine !== applied.productLine) return false
     if (applied.project !== 'all' && row.projectCode !== applied.project) return false
-    if (keywordQuery && !row.code.toLowerCase().includes(keywordQuery)) return false
+    if (applied.code !== 'all' && row.code !== applied.code) return false
     if (applied.description !== 'all' && row.name !== applied.description) return false
     if (applied.planner !== 'all' && row.planner !== applied.planner) return false
     if (applied.volFilter === 'high' && !row.highVol) return false
@@ -352,7 +353,7 @@ watch(
   () => [
     applied.productLine,
     applied.project,
-    applied.keyword,
+    applied.code,
     applied.description,
     applied.planner,
     applied.volFilter,
@@ -372,7 +373,7 @@ watch(totalPages, (pages) => {
 function resetFilters() {
   productLine.value = 'all'
   project.value = 'all'
-  keyword.value = ''
+  filterCode.value = 'all'
   description.value = 'all'
   planner.value = 'all'
   volFilter.value = 'all'
