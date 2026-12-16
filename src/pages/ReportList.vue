@@ -14,6 +14,9 @@ const rootOpen = ref(true)
 const menu = ref<{ x: number; y: number; id: number | null; mode: 'actions' | 'name'; draft: string; action: 'add' | 'edit' } | null>(null)
 const selected = ref<number[]>([])
 const moveDialog = ref<HTMLDialogElement | null>(null)
+const createDialog = ref<HTMLDialogElement | null>(null)
+const createForm = ref({ name: '', kind: 'sheet', entryPath: '' })
+const createError = ref('')
 const moveTarget = ref('')
 const moveError = ref('')
 const moving = ref(false)
@@ -65,6 +68,10 @@ function categoryLabel(id?: number | null) {
   return categories.value.find((item) => item.id === id)?.name || '未分类'
 }
 
+function reportIsBoard(report: ReportSummary) {
+  return categoryLabel(report.categoryId) === '主计划报表' || isBoard(report)
+}
+
 function clampPage() {
   if (page.value > pageCount.value) page.value = pageCount.value
   if (page.value < 1) page.value = 1
@@ -83,15 +90,39 @@ function openReportBoard(report: ReportSummary) {
   if (href) window.location.href = href
 }
 
+function openCreate() {
+  const folderIsBoard = selectedFolder.value?.name === '主计划报表'
+  createForm.value = { name: '', kind: folderIsBoard ? 'board' : 'sheet', entryPath: '' }
+  createError.value = ''
+  createDialog.value?.showModal()
+}
+
+function closeCreate() {
+  if (loading.value) return
+  createDialog.value?.close()
+}
+
+function onCreateBackdrop(event: MouseEvent) {
+  if (event.target === createDialog.value) closeCreate()
+}
+
 async function create() {
+  const kind = createForm.value.kind === 'board' ? 'board' : 'sheet'
+  const entryPath = kind === 'board' ? createForm.value.entryPath.trim() : ''
+  if (entryPath && !entryPath.startsWith('/')) {
+    createError.value = '看板地址需要以 / 开头'
+    return
+  }
   loading.value = true
+  createError.value = ''
   error.value = ''
   try {
     const categoryId = selectedFolder.value?.id ?? null
-    const report = await api.createReport('未命名报表', '', categoryId)
-    await router.push({ path: `/designer/${report.id}`, query: { new: '1' } })
+    const report = await api.createReport(createForm.value.name.trim() || '未命名报表', '', categoryId, kind, entryPath || null)
+    createDialog.value?.close()
+    await router.push(`/designer/${report.id}`)
   } catch (err) {
-    error.value = err instanceof Error ? err.message : '创建失败'
+    createError.value = err instanceof Error ? err.message : '创建失败'
   } finally {
     loading.value = false
   }
@@ -106,7 +137,7 @@ async function duplicate(id: number) {
       copyName,
       detail.description ?? '',
       detail.categoryId ?? null,
-      isBoard(detail) ? 'board' : 'sheet',
+      reportIsBoard(detail) ? 'board' : 'sheet',
       boardEntry(detail),
     )
     await api.updateReport(created.id, {
@@ -354,7 +385,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
       </aside>
       <main class="list-wrap">
         <div v-if="!recycle" class="inline">
-          <button class="primary" :disabled="loading" @click="create">新建</button>
+          <button class="primary" :disabled="loading" @click="openCreate">新建</button>
           <button class="primary" :disabled="!selected.length" @click="openMove">移动</button>
           <button type="button" class="danger" :disabled="!selected.length" @click="removeSelected">删除</button>
         </div>
@@ -379,7 +410,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
                 <td v-if="!recycle"><input type="checkbox" :checked="selected.includes(report.id)" :aria-label="`选择${report.name}`" @change="toggle(report.id, ($event.target as HTMLInputElement).checked)" /></td>
                 <td>{{ report.name }}</td>
                 <td>{{ categoryLabel(report.categoryId) }}</td>
-                <td><span class="kind-tag" :class="{ board: isBoard(report) }">{{ isBoard(report) ? '可视化看板' : '普通报表' }}</span></td>
+                <td><span class="kind-tag" :class="{ board: reportIsBoard(report) }">{{ reportIsBoard(report) ? '可视化看板' : '普通报表' }}</span></td>
                 <td>{{ report.description }}</td>
                 <td>{{ recycle ? report.deletedAt : report.updatedAt }}</td>
                 <td>
@@ -389,8 +420,9 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
                       <button class="danger" @click="purge(report.id)">彻底删除</button>
                     </template>
                     <template v-else>
-                      <button v-if="!isBoard(report)" @click="router.push(`/designer/${report.id}`)">设计</button>
-                      <button v-if="!isBoard(report)" @click="router.push(`/preview/${report.id}`)">预览</button>
+                      <button v-if="reportIsBoard(report)" @click="router.push(`/designer/${report.id}`)">编辑</button>
+                      <button v-if="!reportIsBoard(report)" @click="router.push(`/designer/${report.id}`)">设计</button>
+                      <button v-if="!reportIsBoard(report)" @click="router.push(`/preview/${report.id}`)">预览</button>
                       <button v-if="boardHref(report)" @click="openReportBoard(report)">看板</button>
                       <button @click="duplicate(report.id)">复制</button>
                     </template>
@@ -407,6 +439,24 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
         </section>
       </main>
     </div>
+    <dialog ref="createDialog" class="move-dialog" aria-labelledby="create-title" @click="onCreateBackdrop">
+      <form class="move-dialog-card" @submit.prevent="create">
+        <h2 id="create-title">新建报表</h2>
+        <label>名称<input v-model="createForm.name" placeholder="未命名报表" aria-label="报表名称" /></label>
+        <label>类型
+          <select v-model="createForm.kind" aria-label="类型">
+            <option value="sheet">普通报表</option>
+            <option value="board">可视化看板</option>
+          </select>
+        </label>
+        <label v-if="createForm.kind === 'board'">看板地址<input v-model="createForm.entryPath" placeholder="/yunying-visual.html?id={id}" aria-label="看板地址" /></label>
+        <p v-if="createError" class="banner">{{ createError }}</p>
+        <div class="inline move-actions">
+          <button type="button" :disabled="loading" @click="closeCreate">取消</button>
+          <button class="primary" :disabled="loading">确定</button>
+        </div>
+      </form>
+    </dialog>
     <dialog ref="moveDialog" class="move-dialog" aria-labelledby="move-title" @click="onMoveBackdrop" @cancel="onMoveCancel">
       <div class="move-dialog-card">
         <h2 id="move-title">移动到</h2>

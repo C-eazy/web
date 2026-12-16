@@ -155,12 +155,13 @@ label.mini input { width: 52px; }
 }
 .topbar button.primary:hover { background: #1e3a8a; }
 
-.topbar input {
+.topbar input, .topbar select {
   width: 220px;
   background: #1e293b;
   color: #fff;
   border-color: #334155;
 }
+.topbar select { width: 140px; }
 
 .spacer { flex: 1; }
 .muted { color: var(--color-muted-foreground); font-size: 12px; }
@@ -341,6 +342,8 @@ label.mini input { width: 52px; }
   min-height: 0;
   display: flex;
 }
+.designer-body.catalog-only { display: block; overflow: auto; }
+.designer-body.catalog-only .side { width: min(760px, 100%); border-right: 0; }
 .side, .props {
   width: 320px;
   background: var(--color-card);

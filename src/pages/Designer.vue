@@ -39,6 +39,9 @@ const route = useRoute()
 const router = useRouter()
 const id = computed(() => Number(route.params.id))
 const lockedBoard = ref<string | null>(null)
+const isBoardMode = ref(false)
+const reportKind = ref<'sheet' | 'board'>('sheet')
+const entryPath = ref('')
 const name = ref('')
 const description = ref('')
 const template = ref<Template | null>(null)
@@ -189,16 +192,20 @@ async function save() {
     showError(new Error('报表名称不能超过 128 个字符'), '请填写报表名称')
     return
   }
+  if (reportKind.value === 'board' && entryPath.value.trim() && !entryPath.value.trim().startsWith('/')) {
+    showError(new Error('看板地址需要以 / 开头'), '看板地址不合法')
+    return
+  }
   error.value = ''
   try {
     const saved = await api.updateReport(id.value, {
       name: reportName,
       description: description.value,
       template: template.value,
+      kind: reportKind.value,
+      entryPath: reportKind.value === 'board' ? entryPath.value.trim() || null : null,
     })
-    name.value = saved.name
-    description.value = saved.description ?? ''
-    template.value = normalizeTemplate(saved.template)
+    await applyLoaded(saved, false)
     notice.value = '已保存'
     if (route.query.new) await router.replace({ path: route.path, query: {} })
   } catch (err) {
@@ -208,7 +215,58 @@ async function save() {
 
 async function preview() {
   await save()
-  if (!error.value) await router.push(`/preview/${id.value}`)
+  if (!error.value && !isBoardMode.value) await router.push(`/preview/${id.value}`)
+}
+
+async function savePresentation() {
+  const reportName = name.value.trim()
+  if (!reportName) {
+    showError(new Error('请填写报表名称'), '请填写报表名称')
+    return
+  }
+  if (reportKind.value === 'board' && entryPath.value.trim() && !entryPath.value.trim().startsWith('/')) {
+    showError(new Error('看板地址需要以 / 开头'), '看板地址不合法')
+    return
+  }
+  error.value = ''
+  try {
+    const saved = await api.updateReport(id.value, {
+      name: reportName,
+      description: description.value,
+      kind: reportKind.value,
+      entryPath: reportKind.value === 'board' ? entryPath.value.trim() || null : null,
+    })
+    await applyLoaded(saved, false)
+    notice.value = '已保存'
+  } catch (err) {
+    showError(err, '保存失败')
+  }
+}
+
+async function applyLoaded(report: Awaited<ReturnType<typeof api.getReport>>, fresh: boolean) {
+  name.value = fresh && route.query.new === '1' ? '' : report.name
+  description.value = report.description ?? ''
+  reportKind.value = report.kind === 'board' ? 'board' : 'sheet'
+  entryPath.value = report.entryPath ?? ''
+  if (reportKind.value === 'board') {
+    isBoardMode.value = true
+    lockedBoard.value = boardHref(report)
+    template.value = null
+    tab.value = 'dataset'
+    await loadCatalog()
+    showCurrentReport()
+    return
+  }
+  isBoardMode.value = false
+  lockedBoard.value = null
+  template.value = normalizeTemplate(report.template)
+  if (template.value.pivot) {
+    pivotForm.value = { ...template.value.pivot }
+    pivotChild.value = {
+      row: template.value.pivot.rowFields?.[1] || '',
+      col: template.value.pivot.colFields?.[1] || '',
+    }
+  }
 }
 
 async function loadCatalog() {
@@ -710,24 +768,11 @@ onMounted(async () => {
   window.addEventListener('keydown', onKey)
   try {
     const report = await api.getReport(id.value)
-    const href = boardHref(report)
-    if (href) {
-      name.value = report.name
-      lockedBoard.value = href
-      return
+    await applyLoaded(report, true)
+    if (!isBoardMode.value) {
+      await loadCatalog()
+      showCurrentReport()
     }
-    name.value = route.query.new === '1' ? '' : report.name
-    description.value = report.description ?? ''
-    template.value = normalizeTemplate(report.template)
-    if (template.value.pivot) {
-      pivotForm.value = { ...template.value.pivot }
-      pivotChild.value = {
-        row: template.value.pivot.rowFields?.[1] || '',
-        col: template.value.pivot.colFields?.[1] || '',
-      }
-    }
-    await loadCatalog()
-    showCurrentReport()
   } catch (err) {
     showError(err, '加载报表失败')
   }
@@ -739,32 +784,32 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <template>
   <div class="page">
     <header class="topbar">
-      <a href="#" @click.prevent="router.push('/reports')">报表设计</a>
-      <strong v-if="lockedBoard">{{ name }}</strong>
-      <input v-else v-model="name" placeholder="报表名称" aria-label="报表名称" />
+      <a href="#" @click.prevent="router.push('/reports')">{{ isBoardMode ? '返回列表' : '报表设计' }}</a>
+      <input v-model="name" placeholder="报表名称" aria-label="报表名称" />
+      <select v-model="reportKind" aria-label="类型">
+        <option value="sheet">普通报表</option>
+        <option value="board">可视化看板</option>
+      </select>
+      <input v-if="reportKind === 'board'" v-model="entryPath" placeholder="看板地址，例如 /yunying-visual.html?id={id}" aria-label="看板地址" />
       <span class="spacer"></span>
-      <template v-if="!lockedBoard">
+      <template v-if="isBoardMode">
+        <button type="button" @click="savePresentation">保存</button>
+        <button class="primary" type="button" :disabled="!lockedBoard" @click="openBoard">打开看板</button>
+      </template>
+      <template v-else>
         <button @click="save">保存</button>
         <button class="primary" @click="preview">预览</button>
       </template>
     </header>
     <p v-if="error" class="banner">{{ error }}</p>
     <p v-else-if="notice" class="banner ok">{{ notice }}</p>
-    <section v-if="lockedBoard" class="panel board-locked">
-      <h2>可视化看板暂不支持设计器</h2>
-      <p class="muted">打开看板查看这张报表。</p>
-      <div class="inline">
-        <button class="primary" type="button" @click="openBoard">打开看板</button>
-        <button type="button" @click="router.push('/reports')">返回列表</button>
-      </div>
-    </section>
-    <div v-else-if="template" class="designer-body">
+    <div v-if="isBoardMode || template" class="designer-body" :class="{ 'catalog-only': isBoardMode }">
       <aside class="side">
         <div class="tabs">
           <button :class="{ active: tab === 'dataset' }" @click="tab = 'dataset'">数据集</button>
           <button :class="{ active: tab === 'source' }" @click="tab = 'source'">数据源</button>
-          <button :class="{ active: tab === 'param' }" @click="tab = 'param'">参数</button>
-          <button :class="{ active: tab === 'chart' }" @click="tab = 'chart'">图表</button>
+          <button v-if="!isBoardMode" :class="{ active: tab === 'param' }" @click="tab = 'param'">参数</button>
+          <button v-if="!isBoardMode" :class="{ active: tab === 'chart' }" @click="tab = 'chart'">图表</button>
         </div>
         <form v-if="tab === 'source'" class="form" @submit.prevent="saveSource">
           <label>名称<input v-model="sourceForm.name" /></label>
@@ -915,7 +960,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           </div>
         </form>
       </aside>
-      <section class="stage">
+      <section v-if="!isBoardMode && template" class="stage">
         <div class="toolbar">
           <div class="tool-group">
             <button @click="changeTemplate((current) => mergeSelection(current, selection))">合并</button>
@@ -959,7 +1004,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           @resize-col="resizeColumn($event.c, $event.width)"
         />
       </section>
-      <aside class="props">
+      <aside v-if="!isBoardMode && template" class="props">
         <details open>
           <summary>单元格</summary>
         <div class="form">
