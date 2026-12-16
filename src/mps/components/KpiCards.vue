@@ -6,8 +6,8 @@
       class="mps-kpi-card"
       :class="`tone-${item.tone}`"
     >
-      <div class="mps-kpi-value">{{ item.value }}</div>
       <div class="mps-kpi-label">{{ item.label }}</div>
+      <div class="mps-kpi-value">{{ item.value }}</div>
       <div v-if="item.hint" class="mps-kpi-hint">{{ item.hint }}</div>
       <div
         v-if="item.delta"

@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import ChartPanel from '../components/ChartPanel.vue'
 import GridView from '../components/GridView.vue'
 import { api, downloadReport } from '../api'
-import { normalizeTemplate, type ReportParam, type Template } from '../grid'
+import { normalizeLayout, normalizeTemplate, type ReportParam, type Template } from '../grid'
 import type { ChartView } from '../types'
 
 const route = useRoute()
@@ -15,6 +15,7 @@ const template = ref<Template | null>(null)
 const params = ref<ReportParam[]>([])
 const values = ref<Record<string, string>>({})
 const charts = ref<ChartView[]>([])
+const pageLayout = computed(() => normalizeLayout(template.value?.layout))
 const error = ref('')
 const loading = ref(true)
 
@@ -76,40 +77,47 @@ onMounted(() => load(true))
 
 <template>
   <div class="page">
-    <header class="topbar">
-      <a href="#" @click.prevent="router.push(`/designer/${id}`)">返回设计</a>
-      <strong>{{ name || '预览' }}</strong>
+    <header class="topbar app-bar">
+      <a class="crumb" href="#" @click.prevent="router.push(`/designer/${id}`)">设计</a>
+      <span class="crumb-sep" aria-hidden="true">/</span>
+      <strong class="doc-title">{{ name || '预览' }}</strong>
       <span class="spacer"></span>
-      <button @click="printPage">打印</button>
-      <button @click="exportFile('pdf')">导出 PDF</button>
-      <button class="primary" @click="exportFile('excel')">导出 Excel</button>
+      <div class="bar-actions">
+        <button type="button" class="quiet" @click="printPage">打印</button>
+        <button type="button" class="quiet" @click="exportFile('pdf')">导出 PDF</button>
+        <button class="primary" type="button" @click="exportFile('excel')">导出 Excel</button>
+      </div>
     </header>
     <p v-if="error" class="banner">{{ error }}</p>
     <div v-if="template" class="preview-body">
       <div class="preview-main">
-        <form v-if="params.length" class="param-bar" @submit.prevent="load(false)">
-          <label v-for="param in params" :key="param.name">
-            {{ param.label || param.name }}
-            <select v-if="param.type === 'select'" v-model="values[param.name]">
-              <option value="">全部</option>
-              <option v-for="option in optionsOf(param)" :key="option" :value="option">{{ option }}</option>
-            </select>
-            <span v-else-if="param.type === 'range'" class="inline">
-              <input v-model="values[param.name + 'From']" :placeholder="'从'" />
-              <input v-model="values[param.name + 'To']" :placeholder="'到'" />
-            </span>
-            <input
-              v-else
-              v-model="values[param.name]"
-              :type="param.type === 'number' ? 'number' : param.type === 'date' ? 'date' : 'text'"
-              :placeholder="param.defaultValue || ''"
-            />
-          </label>
-          <button class="primary">查询</button>
-        </form>
-        <GridView :template="template" :charts="charts" readonly />
-        <div v-if="charts.length" class="charts">
-          <ChartPanel v-for="(chart, index) in charts" :key="`${chart.title}-${index}`" :chart="chart" />
+        <div class="preview-paper">
+          <template v-for="block in pageLayout" :key="block">
+          <form v-if="block === 'filter' && params.length" class="paper-head" @submit.prevent="load(false)">
+            <label v-for="param in params" :key="param.name">
+              {{ param.label || param.name }}
+              <select v-if="param.type === 'select'" v-model="values[param.name]">
+                <option value="">全部</option>
+                <option v-for="option in optionsOf(param)" :key="option" :value="option">{{ option }}</option>
+              </select>
+              <span v-else-if="param.type === 'range'" class="inline">
+                <input v-model="values[param.name + 'From']" :placeholder="'从'" />
+                <input v-model="values[param.name + 'To']" :placeholder="'到'" />
+              </span>
+              <input
+                v-else
+                v-model="values[param.name]"
+                :type="param.type === 'number' ? 'number' : param.type === 'date' ? 'date' : 'text'"
+                :placeholder="param.defaultValue || ''"
+              />
+            </label>
+            <button class="primary" type="submit">查询</button>
+          </form>
+          <GridView v-else-if="block === 'table'" :template="template" :charts="charts" readonly document />
+          <div v-else-if="block === 'chart' && charts.length" class="charts">
+            <ChartPanel v-for="(chart, index) in charts" :key="`${chart.title}-${index}`" :chart="chart" />
+          </div>
+          </template>
         </div>
       </div>
     </div>
