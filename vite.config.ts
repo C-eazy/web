@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { mockApiPlugin } from './mock/devApi'
 
-const useMock = process.env.VITE_USE_MOCK !== '0'
+const useMock = process.env.VITE_USE_MOCK === '1'
 
 export default defineConfig({
   plugins: [vue(), useMock ? mockApiPlugin() : null].filter(Boolean),

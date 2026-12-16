@@ -77,14 +77,28 @@ const SALES_ROWS = [
   { date: '2026-12-14', region: '华南', product: '采集器 C3', qty: 88, amount: 35200, rate: '84%' },
 ]
 
-const MPS_DATASETS = [
-  'mps_volatility_analysis',
-  'mps_balance_analysis',
-  'mps_multi_period_trend',
-  'mps_plan_adjust_ratio',
-  'mps_plan_effectiveness',
-  'mps_reason_edit',
-  'mps_period_options',
+const SEEDED_DATASETS: Array<{ id: number; name: string; reportId: number | null; sql: string }> = [
+  { id: 45, name: 'mps_volatility_analysis', reportId: 4, sql: 'select * from mps_v_volatility_analysis' },
+  { id: 46, name: 'mps_balance_analysis', reportId: 4, sql: 'select * from mps_v_balance_analysis' },
+  { id: 47, name: 'mps_multi_period_trend', reportId: 4, sql: 'select * from mps_v_multi_period_trend' },
+  { id: 48, name: 'mps_plan_adjust_ratio', reportId: 4, sql: 'select * from mps_v_plan_adjust_ratio' },
+  { id: 49, name: 'mps_plan_effectiveness', reportId: 4, sql: 'select * from mps_v_plan_effectiveness' },
+  { id: 50, name: 'mps_reason_edit', reportId: 4, sql: 'select * from mps_reason_edit' },
+  { id: 51, name: 'mps_period_options', reportId: 4, sql: 'select * from mps_v_period_options' },
+  { id: 6, name: 'mpo_mrp_accuracy', reportId: null, sql: 'select * from mpo_mrp_accuracy_detail' },
+  { id: 7, name: 'mpo_pr_release', reportId: 6, sql: 'select * from mpo_pr_release' },
+  { id: 8, name: 'mpo_forecast_release', reportId: null, sql: 'select * from mpo_forecast_release' },
+  { id: 9, name: 'mpo_call_release', reportId: null, sql: 'select * from mpo_call_release' },
+  { id: 10, name: 'mpo_urgent_qty', reportId: 9, sql: 'select * from mpo_urgent_qty' },
+  { id: 11, name: 'mpo_plan_wave_rate', reportId: 7, sql: 'select * from mpo_plan_wave_rate' },
+  { id: 12, name: 'mpo_demand_fulfill_rate', reportId: 8, sql: 'select * from mpo_demand_fulfill_rate' },
+  { id: 13, name: 'mpo_commit_achieve_rate', reportId: null, sql: 'select * from mpo_commit_achieve_rate' },
+  { id: 14, name: 'mpo_manual_rp_stat', reportId: null, sql: 'select * from mpo_manual_rp_stat' },
+  { id: 148, name: 'pp_completion_rate', reportId: 10, sql: 'select * from pp_completion_rate' },
+  { id: 149, name: 'pp_kitting_ops', reportId: 11, sql: 'select * from pp_kitting_ops' },
+  { id: 150, name: 'pp_change_progress', reportId: null, sql: 'select * from pp_change_progress' },
+  { id: 151, name: 'pp_wip_monitor', reportId: 12, sql: 'select * from pp_wip_monitor' },
+  { id: 152, name: 'pp_unfinished_wo', reportId: null, sql: 'select * from pp_unfinished_wo' },
 ]
 
 function nowStamp() {
@@ -130,7 +144,7 @@ function createState() {
   let categorySeq = 10
   let reportSeq = 20
   let sourceSeq = 2
-  let datasetSeq = 20
+  let datasetSeq = 200
   const categories: Category[] = [
     { id: 1, name: '主计划报表', sortNo: 1, parentId: null },
     { id: 2, name: '加工计划', sortNo: 2, parentId: null },
@@ -142,14 +156,14 @@ function createState() {
     sheet(2, '库存结存', '仓库结存示例', 3, '2026-12-15 16:40:00'),
     sheet(3, '计划达成明细', '计划与实际对比示例', null, '2026-12-14 11:05:00'),
     board(4, 'MPS 主计划分析', '主计划波动、均衡与有效性', 1, '/mps', '2026-12-16 09:40:00'),
-    board(5, '运营一致性报表', '示例看板', 1, '/mps', '2026-12-12 18:22:00'),
-    board(6, 'PR直接释放率', '示例看板', 4, '/mps', '2026-12-11 10:18:00'),
-    board(7, '物料计划波动率', '示例看板', 4, '/mps', '2026-12-10 15:03:00'),
-    board(8, '物料需求满足率', '示例看板', 4, '/mps', '2026-12-09 09:47:00'),
-    board(9, '急单数量', '示例看板', 4, '/mps', '2026-12-08 13:26:00'),
-    board(10, '完工率看板', '示例看板', 2, '/mps', '2026-12-07 17:55:00'),
-    board(11, '齐套运营看板', '示例看板', 2, '/mps', '2026-12-06 08:31:00'),
-    board(12, '在制工单执行监控', '示例看板', 2, '/mps', '2026-12-05 19:14:00'),
+    board(5, '运营一致性报表', '示例看板', 1, '/yunying-visual.html?id={id}', '2026-12-12 18:22:00'),
+    board(6, 'PR直接释放率', '示例看板', 4, '/material-plan-ops/index.html?tab=pr.html', '2026-12-11 10:18:00'),
+    board(7, '物料计划波动率', '示例看板', 4, '/material-plan-ops/index.html?tab=wave.html', '2026-12-10 15:03:00'),
+    board(8, '物料需求满足率', '示例看板', 4, '/material-plan-ops/index.html?tab=fulfill.html', '2026-12-09 09:47:00'),
+    board(9, '急单数量', '示例看板', 4, '/material-plan-ops/index.html?tab=urgent.html', '2026-12-08 13:26:00'),
+    board(10, '完工率看板', '示例看板', 2, '/process-plan/index.html?tab=completion.html', '2026-12-07 17:55:00'),
+    board(11, '齐套运营看板', '示例看板', 2, '/process-plan/index.html?tab=kitting.html', '2026-12-06 08:31:00'),
+    board(12, '在制工单执行监控', '示例看板', 2, '/process-plan/index.html?tab=wip.html', '2026-12-05 19:14:00'),
   ]
   const datasources: Datasource[] = [
     {
@@ -164,13 +178,13 @@ function createState() {
   const datasets: Dataset[] = [
     { id: 1, name: '销售明细', datasourceId: 1, sql: 'SELECT * FROM sales_daily', kind: 'sql', reportId: 1 },
     { id: 2, name: '库存结存', datasourceId: 1, sql: 'SELECT * FROM inventory', kind: 'sql', reportId: 2 },
-    ...MPS_DATASETS.map((name, index) => ({
-      id: 3 + index,
-      name,
-      datasourceId: null,
-      sql: '',
-      kind: 'bean',
-      reportId: null,
+    ...SEEDED_DATASETS.map((item) => ({
+      id: item.id,
+      name: item.name,
+      datasourceId: 1,
+      sql: item.sql,
+      kind: 'sql',
+      reportId: item.reportId,
     })),
   ]
 
@@ -229,6 +243,51 @@ function createState() {
     }
   }
 
+  function opsRows() {
+    const weeks = ['2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07']
+    const people = ['关欣', '刘禹尧', '陈磊']
+    const rows: Record<string, unknown>[] = []
+    weeks.forEach((week, index) => {
+      rows.push({ grain: 'line_point', bucket_key: week, series_key: 'LV2', metric_num: 62 + index * 4, metric_num2: 1200 + index * 80, sort_no: index })
+      rows.push({ grain: 'line_point', bucket_key: week, series_key: 'LV3', metric_num: 48 + index * 3, metric_num2: 800, sort_no: index })
+      rows.push({ grain: 'trend', bucket_key: week, series_key: 'count_rate', metric_num: 70 + index, metric_num2: 20, sort_no: index })
+      rows.push({ grain: 'trend', bucket_key: week, series_key: 'qty_rate', metric_num: 64 + index, metric_num2: 18, sort_no: index })
+      people.forEach((name, person) => {
+        rows.push({ grain: 'multi_point', bucket_key: week, series_key: name, metric_num: 40 + person * 12 + index, metric_num2: 100, sort_no: index })
+      })
+    })
+    people.forEach((name, person) => {
+      rows.push({ grain: 'bar_h_point', series_key: name, metric_num: 55 + person * 10, metric_num2: 300, sort_no: person })
+      rows.push({ grain: 'top', series_key: name, metric_num: 80 - person * 8, metric_num2: 40, sort_no: person })
+    })
+    rows.push({ grain: 'kpi', bucket_key: 'wo_count', metric_num: 86.4, metric_num2: 120, metric_text: '139', sort_no: 1 })
+    rows.push({ grain: 'kpi', bucket_key: 'wo_qty', metric_num: 79.2, metric_num2: 980, metric_text: '1238', sort_no: 2 })
+    rows.push({ grain: 'kpi', bucket_key: 'total', metric_num: 139, metric_text: '', sort_no: 3 })
+    const details = [
+      { org: 'A10', project: 'HG2125', vendor: '供应商甲', wo: 'WO-1001', item: 'CP.OS.0001', planner: '关欣', qty: 120, done: 100, supplyOrg: '深圳', day: '11-16', orders: 20, kits: 16 },
+      { org: 'A20', project: 'WA151', vendor: '供应商乙', wo: 'WO-1002', item: 'CP.MA.0002', planner: '刘禹尧', qty: 80, done: 60, supplyOrg: '东莞', day: '11-23', orders: 12, kits: 11 },
+    ]
+    details.forEach((attrs, index) => {
+      rows.push({
+        grain: 'table_row',
+        bucket_key: weeks[0],
+        series_key: attrs.planner,
+        metric_num: 1,
+        metric_text: attrs.planner,
+        sort_no: index,
+        organization_code: attrs.org,
+        attrs,
+      })
+      rows.push({ grain: 'detail', metric_text: attrs.project, metric_num: 80, metric_num2: 16, sort_no: index, attrs })
+      rows.push({ grain: 'heat', series_key: 'factory', metric_text: attrs.supplyOrg, metric_num: 80, metric_num2: attrs.orders, sort_no: index, attrs })
+    })
+    return {
+      columns: ['grain', 'bucket_key', 'series_key', 'metric_num', 'metric_num2', 'metric_text', 'sort_no', 'attrs'],
+      rows,
+      truncated: false,
+    }
+  }
+
   function salesResult() {
     return {
       columns: ['date', 'region', 'product', 'qty', 'amount', 'rate'],
@@ -284,6 +343,9 @@ function createState() {
     }
     if (dataset.name === 'mps_reason_edit') {
       return runReasonEdit(query, body)
+    }
+    if (dataset.name.startsWith('mpo_') || dataset.name.startsWith('pp_')) {
+      return opsRows()
     }
     if (dataset.name.includes('销售') || dataset.sql.toLowerCase().includes('sales')) return salesResult()
     return {
