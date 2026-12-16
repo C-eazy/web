@@ -1,0 +1,707 @@
+import type { Plugin } from 'vite'
+import {
+  adjustPayload,
+  balancePayload,
+  effectivenessPayload,
+  periodOptionRows,
+  trendPayload,
+  volatilityPayload,
+} from './mpsData'
+
+interface Category {
+  id: number
+  name: string
+  sortNo: number
+  parentId: number | null
+}
+
+interface Template {
+  rowCount: number
+  colCount: number
+  colWidths: number[]
+  rowHeights: number[]
+  merges: { r: number; c: number; rowSpan: number; colSpan: number }[]
+  cells: Record<string, { text?: string; binding?: { dataset: string; field: string; expand: string } | null; style?: Record<string, unknown> }>
+  params?: { name: string; label: string; type: string; defaultValue?: string; options?: string }[]
+  charts?: { title: string; type: string; dataset: string; categoryField: string; valueField: string }[]
+  freezeRows?: number
+}
+
+interface Report {
+  id: number
+  name: string
+  description: string
+  updatedAt: string
+  categoryId: number | null
+  deletedAt: string | null
+  kind: string
+  entryPath: string | null
+  template: Template
+}
+
+interface Datasource {
+  id: number
+  name: string
+  jdbcUrl: string
+  username: string
+  driverClass: string
+  password: string
+}
+
+interface Dataset {
+  id: number
+  name: string
+  datasourceId: number | null
+  sql: string
+  kind: string
+  reportId: number | null
+}
+
+interface ReasonEdit {
+  scopeType: string
+  entity: string
+  periodDate: string
+  targetCode: string
+  reason: string | null
+  note: string | null
+  editedBy: string | null
+  editedAt: string | null
+}
+
+const SALES_ROWS = [
+  { date: '2026-12-01', region: '华东', product: '手持终端 A1', qty: 120, amount: 86000, rate: '92%' },
+  { date: '2026-12-03', region: '华南', product: '手持终端 A1', qty: 96, amount: 67200, rate: '88%' },
+  { date: '2026-12-05', region: '华北', product: '工业平板 B2', qty: 74, amount: 59200, rate: '81%' },
+  { date: '2026-12-08', region: '西南', product: '工业平板 B2', qty: 51, amount: 40800, rate: '76%' },
+  { date: '2026-12-11', region: '华东', product: '采集器 C3', qty: 133, amount: 53200, rate: '95%' },
+  { date: '2026-12-14', region: '华南', product: '采集器 C3', qty: 88, amount: 35200, rate: '84%' },
+]
+
+const MPS_DATASETS = [
+  'mps_volatility_analysis',
+  'mps_balance_analysis',
+  'mps_multi_period_trend',
+  'mps_plan_adjust_ratio',
+  'mps_plan_effectiveness',
+  'mps_reason_edit',
+  'mps_period_options',
+]
+
+function nowStamp() {
+  const date = new Date()
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
+function emptyTemplate(): Template {
+  return { rowCount: 40, colCount: 16, colWidths: [], rowHeights: [], merges: [], cells: {} }
+}
+
+function salesTemplate(): Template {
+  const header = { bold: true, align: 'center', background: '#eef3f8' }
+  return {
+    rowCount: 12,
+    colCount: 6,
+    colWidths: [140, 120, 160, 100, 120, 100],
+    rowHeights: [],
+    merges: [{ r: 0, c: 0, rowSpan: 1, colSpan: 6 }],
+    freezeRows: 2,
+    cells: {
+      '0,0': { text: '销售日报', style: { bold: true, fontSize: 16, align: 'center' } },
+      '1,0': { text: '日期', style: header },
+      '1,1': { text: '区域', style: header },
+      '1,2': { text: '产品', style: header },
+      '1,3': { text: '数量', style: header },
+      '1,4': { text: '金额', style: header },
+      '1,5': { text: '达成率', style: header },
+      '2,0': { binding: { dataset: '销售明细', field: 'date', expand: 'down' } },
+      '2,1': { binding: { dataset: '销售明细', field: 'region', expand: 'down' } },
+      '2,2': { binding: { dataset: '销售明细', field: 'product', expand: 'down' } },
+      '2,3': { binding: { dataset: '销售明细', field: 'qty', expand: 'down' } },
+      '2,4': { binding: { dataset: '销售明细', field: 'amount', expand: 'down' } },
+      '2,5': { binding: { dataset: '销售明细', field: 'rate', expand: 'down' } },
+    },
+    params: [{ name: 'month', label: '月份', type: 'text', defaultValue: '2026-12' }],
+    charts: [{ title: '区域金额', type: 'bar', dataset: '销售明细', categoryField: 'region', valueField: 'amount' }],
+  }
+}
+
+function createState() {
+  let categorySeq = 10
+  let reportSeq = 20
+  let sourceSeq = 2
+  let datasetSeq = 20
+  const categories: Category[] = [
+    { id: 1, name: '主计划报表', sortNo: 1, parentId: null },
+    { id: 2, name: '加工计划', sortNo: 2, parentId: null },
+    { id: 3, name: '物料计划', sortNo: 3, parentId: null },
+    { id: 4, name: '物料计划运营', sortNo: 1, parentId: 3 },
+  ]
+  const reports: Report[] = [
+    sheet(1, '销售日报', '按区域汇总的示例销售明细', 3, '2026-12-16 09:12:00'),
+    sheet(2, '库存结存', '仓库结存示例', 3, '2026-12-15 16:40:00'),
+    sheet(3, '计划达成明细', '计划与实际对比示例', null, '2026-12-14 11:05:00'),
+    board(4, 'MPS 主计划分析', '主计划波动、均衡与有效性', 1, '/mps', '2026-12-16 09:40:00'),
+    board(5, '运营一致性报表', '示例看板', 1, '/mps', '2026-12-12 18:22:00'),
+    board(6, 'PR直接释放率', '示例看板', 4, '/mps', '2026-12-11 10:18:00'),
+    board(7, '物料计划波动率', '示例看板', 4, '/mps', '2026-12-10 15:03:00'),
+    board(8, '物料需求满足率', '示例看板', 4, '/mps', '2026-12-09 09:47:00'),
+    board(9, '急单数量', '示例看板', 4, '/mps', '2026-12-08 13:26:00'),
+    board(10, '完工率看板', '示例看板', 2, '/mps', '2026-12-07 17:55:00'),
+    board(11, '齐套运营看板', '示例看板', 2, '/mps', '2026-12-06 08:31:00'),
+    board(12, '在制工单执行监控', '示例看板', 2, '/mps', '2026-12-05 19:14:00'),
+  ]
+  const datasources: Datasource[] = [
+    {
+      id: 1,
+      name: '演示库',
+      jdbcUrl: 'jdbc:mysql://127.0.0.1:3306/demo?useSSL=false&characterEncoding=UTF-8',
+      username: 'demo',
+      driverClass: 'com.mysql.cj.jdbc.Driver',
+      password: 'demo',
+    },
+  ]
+  const datasets: Dataset[] = [
+    { id: 1, name: '销售明细', datasourceId: 1, sql: 'SELECT * FROM sales_daily', kind: 'sql', reportId: 1 },
+    { id: 2, name: '库存结存', datasourceId: 1, sql: 'SELECT * FROM inventory', kind: 'sql', reportId: 2 },
+    ...MPS_DATASETS.map((name, index) => ({
+      id: 3 + index,
+      name,
+      datasourceId: null,
+      sql: '',
+      kind: 'bean',
+      reportId: null,
+    })),
+  ]
+
+  const reasonEdits: ReasonEdit[] = []
+
+  function sheet(id: number, name: string, description: string, categoryId: number | null, updatedAt: string): Report {
+    return {
+      id,
+      name,
+      description,
+      updatedAt,
+      categoryId,
+      deletedAt: null,
+      kind: 'sheet',
+      entryPath: null,
+      template: id === 1 ? salesTemplate() : emptyTemplate(),
+    }
+  }
+
+  function board(id: number, name: string, description: string, categoryId: number, entryPath: string, updatedAt: string): Report {
+    return {
+      id,
+      name,
+      description,
+      updatedAt,
+      categoryId,
+      deletedAt: null,
+      kind: 'board',
+      entryPath,
+      template: emptyTemplate(),
+    }
+  }
+
+  function summary(report: Report) {
+    return {
+      id: report.id,
+      name: report.name,
+      description: report.description,
+      updatedAt: report.updatedAt,
+      categoryId: report.categoryId,
+      deletedAt: report.deletedAt,
+      kind: report.kind,
+      entryPath: report.entryPath,
+    }
+  }
+
+  function datasetView(dataset: Dataset) {
+    const source = datasources.find((item) => item.id === dataset.datasourceId)
+    return {
+      id: dataset.id,
+      name: dataset.name,
+      datasourceId: dataset.datasourceId,
+      datasourceName: source?.name ?? null,
+      sql: dataset.sql,
+      kind: dataset.kind,
+    }
+  }
+
+  function salesResult() {
+    return {
+      columns: ['date', 'region', 'product', 'qty', 'amount', 'rate'],
+      rows: SALES_ROWS,
+      truncated: false,
+    }
+  }
+
+  function previewOf(report: Report) {
+    const template = structuredClone(report.template)
+    for (const [key, cell] of Object.entries(template.cells)) {
+      if (!cell.binding || cell.binding.expand !== 'down') continue
+      const [row, col] = key.split(',').map(Number)
+      SALES_ROWS.forEach((record, index) => {
+        const value = record[cell.binding!.field as keyof typeof record]
+        template.cells[`${row + index},${col}`] = { text: value == null ? '' : String(value), style: cell.style }
+      })
+    }
+    const amountByRegion = new Map<string, number>()
+    for (const row of SALES_ROWS) amountByRegion.set(row.region, (amountByRegion.get(row.region) ?? 0) + row.amount)
+    return {
+      template,
+      charts: (template.charts ?? []).map((chart) => ({
+        title: chart.title,
+        type: chart.type,
+        dataset: chart.dataset,
+        categories: [...amountByRegion.keys()],
+        values: [...amountByRegion.values()],
+      })),
+    }
+  }
+
+  function runDataset(dataset: Dataset, query: URLSearchParams, body: Record<string, string | null> | null) {
+    const entity = query.get('entity') || body?.entity || 'cp'
+    const period = query.get('period') || '2026-12-07'
+    if (dataset.name === 'mps_period_options') {
+      return { columns: ['scope', 'periodDate', 'periodLabel'], rows: periodOptionRows(), truncated: false }
+    }
+    if (dataset.name === 'mps_volatility_analysis') {
+      return { columns: ['id'], rows: [volatilityPayload(entity, period)], truncated: false }
+    }
+    if (dataset.name === 'mps_balance_analysis') {
+      return { columns: ['id'], rows: [balancePayload(entity, period)], truncated: false }
+    }
+    if (dataset.name === 'mps_multi_period_trend') {
+      return { columns: ['id'], rows: [trendPayload(entity, query.get('start') || PERIOD_START, query.get('end') || PERIOD_END)], truncated: false }
+    }
+    if (dataset.name === 'mps_plan_adjust_ratio') {
+      return { columns: ['id'], rows: [adjustPayload(entity, period)], truncated: false }
+    }
+    if (dataset.name === 'mps_plan_effectiveness') {
+      return { columns: ['id'], rows: [effectivenessPayload(entity, period)], truncated: false }
+    }
+    if (dataset.name === 'mps_reason_edit') {
+      return runReasonEdit(query, body)
+    }
+    if (dataset.name.includes('销售') || dataset.sql.toLowerCase().includes('sales')) return salesResult()
+    return {
+      columns: ['name', 'value'],
+      rows: [
+        { name: '示例A', value: 120 },
+        { name: '示例B', value: 86 },
+        { name: '示例C', value: 54 },
+      ],
+      truncated: false,
+    }
+  }
+
+  function runReasonEdit(query: URLSearchParams, body: Record<string, string | null> | null) {
+    const action = body?.action
+    if (action === 'save' && body) {
+      const found = reasonEdits.find((item) => sameReason(item, body))
+      const next: ReasonEdit = {
+        scopeType: body.scopeType || '',
+        entity: body.entity || '',
+        periodDate: body.periodDate || '',
+        targetCode: body.targetCode || '',
+        reason: body.reason,
+        note: body.note,
+        editedBy: body.editedBy || 'mock',
+        editedAt: nowStamp(),
+      }
+      if (found) Object.assign(found, next)
+      else reasonEdits.push(next)
+      return { columns: ['ok'], rows: [{ ok: true }], truncated: false }
+    }
+    if (action === 'delete' && body) {
+      const index = reasonEdits.findIndex((item) => sameReason(item, body))
+      if (index >= 0) reasonEdits.splice(index, 1)
+      return { columns: ['ok'], rows: [{ ok: true }], truncated: false }
+    }
+    const rows = reasonEdits.filter((item) => {
+      if (query.get('entity') && item.entity !== query.get('entity')) return false
+      if (query.get('period') && item.periodDate !== query.get('period')) return false
+      if (query.get('scopeType') && item.scopeType !== query.get('scopeType')) return false
+      return true
+    })
+    return { columns: ['scopeType', 'targetCode', 'reason', 'note'], rows, truncated: false }
+  }
+
+  return {
+    listCategories: () => categories.map((item) => ({ ...item })),
+    createCategory(name: string, parentId: number | null) {
+      const category = { id: ++categorySeq, name, sortNo: categories.length + 1, parentId }
+      categories.push(category)
+      return { ...category }
+    },
+    renameCategory(id: number, name: string) {
+      const category = categories.find((item) => item.id === id)
+      if (!category) return null
+      category.name = name
+      return { ...category }
+    },
+    deleteCategory(id: number) {
+      const category = categories.find((item) => item.id === id)
+      if (!category) return false
+      for (const child of categories) {
+        if (child.parentId === id) child.parentId = category.parentId
+      }
+      for (const report of reports) {
+        if (report.categoryId === id) report.categoryId = null
+      }
+      const index = categories.findIndex((item) => item.id === id)
+      categories.splice(index, 1)
+      return true
+    },
+    listReports: () => reports.filter((item) => !item.deletedAt).map(summary),
+    listRecycle: () => reports.filter((item) => item.deletedAt).map(summary),
+    getReport(id: number) {
+      const report = reports.find((item) => item.id === id && !item.deletedAt)
+      return report ? { ...summary(report), template: structuredClone(report.template) } : null
+    },
+    createReport(input: { name?: string; description?: string; categoryId?: number | null; kind?: string; entryPath?: string | null }) {
+      const report: Report = {
+        id: ++reportSeq,
+        name: input.name || '未命名报表',
+        description: input.description || '',
+        updatedAt: nowStamp(),
+        categoryId: input.categoryId ?? null,
+        deletedAt: null,
+        kind: input.kind === 'board' ? 'board' : 'sheet',
+        entryPath: input.entryPath || null,
+        template: emptyTemplate(),
+      }
+      reports.unshift(report)
+      return { ...summary(report), template: structuredClone(report.template) }
+    },
+    updateReport(id: number, input: { name?: string; description?: string | null; template?: Template | null; kind?: string | null; entryPath?: string | null }) {
+      const report = reports.find((item) => item.id === id)
+      if (!report) return null
+      if (input.name != null) report.name = input.name
+      if (input.description != null) report.description = input.description
+      if (input.kind) report.kind = input.kind
+      if (input.entryPath !== undefined) report.entryPath = input.entryPath
+      if (input.template) report.template = input.template
+      report.updatedAt = nowStamp()
+      return { ...summary(report), template: structuredClone(report.template) }
+    },
+    deleteReport(id: number) {
+      const report = reports.find((item) => item.id === id)
+      if (report) report.deletedAt = nowStamp()
+    },
+    restoreReport(id: number) {
+      const report = reports.find((item) => item.id === id)
+      if (report) report.deletedAt = null
+    },
+    purgeReport(id: number) {
+      const index = reports.findIndex((item) => item.id === id)
+      if (index >= 0) reports.splice(index, 1)
+    },
+    moveReports(ids: number[], categoryId: number | null) {
+      for (const report of reports) {
+        if (ids.includes(report.id)) report.categoryId = categoryId
+      }
+      return { message: '已移动' }
+    },
+    previewReport(id: number) {
+      const report = reports.find((item) => item.id === id)
+      return report ? previewOf(report) : null
+    },
+    listDatasources: () => datasources.map(({ password: _password, ...item }) => item),
+    createDatasource(input: Partial<Datasource>) {
+      const source: Datasource = {
+        id: ++sourceSeq,
+        name: input.name || '未命名数据源',
+        jdbcUrl: input.jdbcUrl || '',
+        username: input.username || '',
+        driverClass: input.driverClass || 'com.mysql.cj.jdbc.Driver',
+        password: input.password || '',
+      }
+      datasources.push(source)
+      return { id: source.id, name: source.name, jdbcUrl: source.jdbcUrl, username: source.username, driverClass: source.driverClass }
+    },
+    updateDatasource(id: number, input: Partial<Datasource>) {
+      const source = datasources.find((item) => item.id === id)
+      if (!source) return null
+      if (input.name != null) source.name = input.name
+      if (input.jdbcUrl != null) source.jdbcUrl = input.jdbcUrl
+      if (input.username != null) source.username = input.username
+      if (input.driverClass != null) source.driverClass = input.driverClass
+      if (input.password) source.password = input.password
+      return { id: source.id, name: source.name, jdbcUrl: source.jdbcUrl, username: source.username, driverClass: source.driverClass }
+    },
+    deleteDatasource(id: number) {
+      const index = datasources.findIndex((item) => item.id === id)
+      if (index >= 0) datasources.splice(index, 1)
+    },
+    listTables: () => ['sales_daily', 'inventory', 'mps_material'],
+    listColumns: (table: string) => {
+      if (table === 'inventory') return ['sku', 'warehouse', 'qty', 'amount']
+      if (table === 'mps_material') return ['code', 'name', 'project', 'qty']
+      return ['date', 'region', 'product', 'qty', 'amount', 'rate']
+    },
+    listDatasets: () => datasets.map(datasetView),
+    listReportDatasets: (reportId: number) => datasets.filter((item) => item.reportId === reportId).map(datasetView),
+    createDataset(input: { name?: string; datasourceId?: number | null; sql?: string; kind?: string; reportId?: number }) {
+      const dataset: Dataset = {
+        id: ++datasetSeq,
+        name: input.name || '未命名数据集',
+        datasourceId: input.datasourceId ?? null,
+        sql: input.sql || '',
+        kind: input.kind || 'sql',
+        reportId: input.reportId ?? null,
+      }
+      datasets.push(dataset)
+      return datasetView(dataset)
+    },
+    updateDataset(id: number, input: { name?: string; datasourceId?: number | null; sql?: string; kind?: string }) {
+      const dataset = datasets.find((item) => item.id === id)
+      if (!dataset) return null
+      if (input.name != null) dataset.name = input.name
+      if (input.datasourceId !== undefined) dataset.datasourceId = input.datasourceId
+      if (input.sql != null) dataset.sql = input.sql
+      if (input.kind) dataset.kind = input.kind
+      return datasetView(dataset)
+    },
+    deleteDataset(id: number) {
+      const index = datasets.findIndex((item) => item.id === id)
+      if (index >= 0) datasets.splice(index, 1)
+    },
+    detachDataset(reportId: number, datasetId: number) {
+      const dataset = datasets.find((item) => item.id === datasetId && item.reportId === reportId)
+      if (!dataset) return
+      const shared = datasets.some((item) => item.id !== datasetId && item.name === dataset.name && item.reportId != null)
+      if (shared) dataset.reportId = null
+      else {
+        const index = datasets.findIndex((item) => item.id === datasetId)
+        datasets.splice(index, 1)
+      }
+    },
+    copyReportDatasets(reportId: number, fromId: number) {
+      const copies = datasets.filter((item) => item.reportId === fromId).map((item) => ({
+        ...item,
+        id: ++datasetSeq,
+        reportId,
+      }))
+      datasets.push(...copies)
+    },
+    runDataset,
+  }
+}
+
+const PERIOD_START = '2026-11-02'
+const PERIOD_END = '2026-12-07'
+
+function sameReason(item: ReasonEdit, body: Record<string, string | null>) {
+  return item.scopeType === body.scopeType
+    && item.entity === body.entity
+    && item.periodDate === body.periodDate
+    && item.targetCode === body.targetCode
+}
+
+function matchPath(path: string, pattern: string) {
+  const names: string[] = []
+  const source = pattern.replace(/:([A-Za-z]+)/g, (_match, name: string) => {
+    names.push(name)
+    return '([^/]+)'
+  })
+  const found = path.match(new RegExp(`^${source}$`))
+  if (!found) return null
+  const params: Record<string, string> = {}
+  names.forEach((name, index) => {
+    params[name] = decodeURIComponent(found[index + 1])
+  })
+  return params
+}
+
+function readBody(req: { on: (event: string, listener: (chunk?: Buffer) => void) => void }): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    req.on('data', (chunk?: Buffer) => {
+      if (chunk) chunks.push(chunk)
+    })
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+    req.on('error', () => reject(new Error('读取请求失败')))
+  })
+}
+
+function sendJson(res: { statusCode: number; setHeader: (name: string, value: string) => void; end: (body?: string) => void }, status: number, body?: unknown) {
+  res.statusCode = status
+  if (status === 204) {
+    res.end()
+    return true
+  }
+  res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  res.end(JSON.stringify(body ?? null))
+  return true
+}
+
+export function mockApiPlugin(): Plugin {
+  const state = createState()
+  return {
+    name: 'mock-api',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const url = new URL(req.url || '/', 'http://127.0.0.1')
+        if (!url.pathname.startsWith('/api')) {
+          next()
+          return
+        }
+        const path = url.pathname.replace(/\/$/, '') || '/'
+        const method = (req.method || 'GET').toUpperCase()
+        try {
+          const text = method === 'GET' || method === 'DELETE' ? '' : await readBody(req)
+          const body = text ? JSON.parse(text) as Record<string, unknown> : {}
+          const handled = handle(state, method, path, url, body, res)
+          if (!handled) sendJson(res, 404, { message: `mock 未实现：${method} ${path}` })
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'mock 处理失败'
+          sendJson(res, 400, { message })
+        }
+      })
+    },
+  }
+}
+
+function handle(
+  state: ReturnType<typeof createState>,
+  method: string,
+  path: string,
+  url: URL,
+  body: Record<string, unknown>,
+  res: { statusCode: number; setHeader: (name: string, value: string) => void; end: (body?: string) => void },
+) {
+  if (path === '/api/codes' && method === 'GET') {
+    const text = url.searchParams.get('text') || 'MOCK'
+    res.statusCode = 200
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8')
+    res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="42"><rect width="160" height="42" fill="#111827"/><text x="8" y="26" fill="#ffffff" font-size="12" font-family="sans-serif">${text.replace(/[<>&]/g, '')}</text></svg>`)
+    return true
+  }
+
+  const exportMatch = matchPath(path, '/api/reports/:id/export') || matchPath(path, '/api/reports/:id/pdf')
+  if (exportMatch && method === 'POST') {
+    const report = state.getReport(Number(exportMatch.id))
+    const filename = encodeURIComponent(`${report?.name || 'report'}.csv`)
+    res.statusCode = 200
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${filename}`)
+    res.end('\uFEFF日期,区域,产品,数量,金额\n2026-12-01,华东,手持终端 A1,120,86000\n')
+    return true
+  }
+
+  if (path === '/api/reports/categories' && method === 'GET') return sendJson(res, 200, state.listCategories())
+  if (path === '/api/reports/categories' && method === 'POST') {
+    return sendJson(res, 200, state.createCategory(String(body.name || ''), (body.parentId as number | null) ?? null))
+  }
+  const category = matchPath(path, '/api/reports/categories/:id')
+  if (category && method === 'PUT') {
+    const saved = state.renameCategory(Number(category.id), String(body.name || ''))
+    return saved ? sendJson(res, 200, saved) : sendJson(res, 404, { message: '文件夹不存在' })
+  }
+  if (category && method === 'DELETE') {
+    state.deleteCategory(Number(category.id))
+    return sendJson(res, 204)
+  }
+
+  if (path === '/api/reports/recycle' && method === 'GET') return sendJson(res, 200, state.listRecycle())
+  if (path === '/api/reports/move' && method === 'POST') {
+    const ids = Array.isArray(body.ids) ? body.ids.map(Number) : []
+    return sendJson(res, 200, state.moveReports(ids, (body.categoryId as number | null) ?? null))
+  }
+  if (path === '/api/reports' && method === 'GET') return sendJson(res, 200, state.listReports())
+  if (path === '/api/reports' && method === 'POST') {
+    return sendJson(res, 200, state.createReport(body as { name?: string; description?: string; categoryId?: number | null; kind?: string; entryPath?: string | null }))
+  }
+
+  const restore = matchPath(path, '/api/reports/:id/restore')
+  if (restore && method === 'POST') {
+    state.restoreReport(Number(restore.id))
+    return sendJson(res, 204)
+  }
+  const purge = matchPath(path, '/api/reports/:id/purge')
+  if (purge && method === 'DELETE') {
+    state.purgeReport(Number(purge.id))
+    return sendJson(res, 204)
+  }
+  const preview = matchPath(path, '/api/reports/:id/preview')
+  if (preview && method === 'POST') {
+    const result = state.previewReport(Number(preview.id))
+    return result ? sendJson(res, 200, result) : sendJson(res, 404, { message: '报表不存在' })
+  }
+  const copyDatasets = matchPath(path, '/api/reports/:id/datasets/copy')
+  if (copyDatasets && method === 'POST') {
+    state.copyReportDatasets(Number(copyDatasets.id), Number(body.fromId))
+    return sendJson(res, 204)
+  }
+  const reportDatasets = matchPath(path, '/api/reports/:id/datasets')
+  if (reportDatasets && method === 'GET') return sendJson(res, 200, state.listReportDatasets(Number(reportDatasets.id)))
+  const detach = matchPath(path, '/api/reports/:id/datasets/:datasetId')
+  if (detach && method === 'DELETE') {
+    state.detachDataset(Number(detach.id), Number(detach.datasetId))
+    return sendJson(res, 204)
+  }
+  const report = matchPath(path, '/api/reports/:id')
+  if (report && method === 'GET') {
+    const found = state.getReport(Number(report.id))
+    return found ? sendJson(res, 200, found) : sendJson(res, 404, { message: '报表不存在' })
+  }
+  if (report && method === 'PUT') {
+    const saved = state.updateReport(Number(report.id), body as { name?: string; template?: Template | null })
+    return saved ? sendJson(res, 200, saved) : sendJson(res, 404, { message: '报表不存在' })
+  }
+  if (report && method === 'DELETE') {
+    state.deleteReport(Number(report.id))
+    return sendJson(res, 204)
+  }
+
+  if (path === '/api/datasources/test' && method === 'POST') return sendJson(res, 200, { message: '连接成功（模拟数据）' })
+  if (path === '/api/datasources' && method === 'GET') return sendJson(res, 200, state.listDatasources())
+  if (path === '/api/datasources' && method === 'POST') return sendJson(res, 200, state.createDatasource(body as Partial<Datasource>))
+  const sourceTest = matchPath(path, '/api/datasources/:id/test')
+  if (sourceTest && method === 'POST') return sendJson(res, 200, { message: '连接成功（模拟数据）' })
+  const tables = matchPath(path, '/api/datasources/:id/tables')
+  if (tables && method === 'GET') return sendJson(res, 200, state.listTables())
+  const columns = matchPath(path, '/api/datasources/:id/columns')
+  if (columns && method === 'GET') return sendJson(res, 200, state.listColumns(url.searchParams.get('table') || ''))
+  const source = matchPath(path, '/api/datasources/:id')
+  if (source && method === 'PUT') {
+    const saved = state.updateDatasource(Number(source.id), body as Partial<Datasource>)
+    return saved ? sendJson(res, 200, saved) : sendJson(res, 404, { message: '数据源不存在' })
+  }
+  if (source && method === 'DELETE') {
+    state.deleteDatasource(Number(source.id))
+    return sendJson(res, 204)
+  }
+
+  if (path === '/api/datasets' && method === 'GET') return sendJson(res, 200, state.listDatasets())
+  if (path === '/api/datasets' && method === 'POST') {
+    return sendJson(res, 200, state.createDataset(body as { name?: string; datasourceId?: number | null; sql?: string; kind?: string; reportId?: number }))
+  }
+  const run = matchPath(path, '/api/datasets/:id/run')
+  if (run && method === 'POST') {
+    const dataset = state.listDatasets().find((item) => item.id === Number(run.id))
+    if (!dataset) return sendJson(res, 404, { message: '数据集不存在' })
+    const stored = {
+      id: dataset.id,
+      name: dataset.name,
+      datasourceId: dataset.datasourceId,
+      sql: dataset.sql,
+      kind: dataset.kind || 'sql',
+      reportId: null,
+    }
+    return sendJson(res, 200, state.runDataset(stored, url.searchParams, body as Record<string, string | null>))
+  }
+  const dataset = matchPath(path, '/api/datasets/:id')
+  if (dataset && method === 'PUT') {
+    const saved = state.updateDataset(Number(dataset.id), body as { name?: string; sql?: string })
+    return saved ? sendJson(res, 200, saved) : sendJson(res, 404, { message: '数据集不存在' })
+  }
+  if (dataset && method === 'DELETE') {
+    state.deleteDataset(Number(dataset.id))
+    return sendJson(res, 204)
+  }
+  return false
+}

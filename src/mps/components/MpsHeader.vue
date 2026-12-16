@@ -1,5 +1,6 @@
 <template>
   <header class="mps-header">
+    <router-link class="mps-home" to="/reports">报表管理平台</router-link>
     <h1 class="mps-title">MPS 主计划分析报告</h1>
 
     <div class="mps-toolbar">
