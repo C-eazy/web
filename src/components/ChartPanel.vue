@@ -7,7 +7,7 @@ const width = 580
 const height = 280
 const pad = { l: 56, r: 20, t: 24, b: 40 }
 // 色盲友好色板 (Colorblind-friendly categorical palette)
-const palette = ['#4C72B0', '#DD8452', '#55A868', '#C44E52', '#8172B3', '#937860', '#64B5CD', '#CCB974']
+const palette = ['#1A3D7F', '#C47B2B', '#1E7A4C', '#B42318', '#2F5FA8', '#8A6A3D', '#5C6B82', '#D4A017']
 
 const typeLabel = computed(() => ({ bar: '柱状图', line: '折线图', pie: '饼图' })[props.chart.type] || '图表')
 
@@ -53,7 +53,7 @@ const hBars = computed(() => {
       h: 18,
       label: item.label,
       value: item.value,
-      color: index === 0 ? palette[0] : '#6B8EC4',
+      color: index === 0 ? palette[0] : '#8AA4C8',
     }
   })
 })
