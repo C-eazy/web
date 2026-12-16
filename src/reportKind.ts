@@ -16,6 +16,11 @@ const boardPages: Record<string, string> = {
   物料承诺达成率: '/material-plan-ops/index.html?tab=commit.html',
   手工RP统计: '/material-plan-ops/index.html?tab=manual-rp.html',
   物料计划准确率: '/material-plan-ops/index.html?tab=mrp-accuracy.html',
+  完工率看板: '/process-plan/index.html?tab=completion.html',
+  齐套运营看板: '/process-plan/index.html?tab=kitting.html',
+  加工计划变革进展看板: '/process-plan/index.html?tab=change.html',
+  在制工单执行监控: '/process-plan/index.html?tab=wip.html',
+  未完工工单分析看板: '/process-plan/index.html?tab=unfinished.html',
 }
 
 export function isBoard(report: ReportPresentation) {
