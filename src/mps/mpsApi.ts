@@ -38,6 +38,23 @@ async function resolveDatasetId(name: string): Promise<number> {
   return id
 }
 
+function reviveJson(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  const text = value.trim()
+  if (!text.startsWith('{') && !text.startsWith('[')) return value
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return value
+  }
+}
+
+function reviveRow<T>(row: Record<string, unknown>): T {
+  const next: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(row)) next[key] = reviveJson(value)
+  return next as T
+}
+
 async function runMps<T>(name: string, params?: Record<string, string>, body?: Record<string, string | null>): Promise<T> {
   const id = await resolveDatasetId(name)
   const result = await api.runDataset(id, params, body)
@@ -45,7 +62,7 @@ async function runMps<T>(name: string, params?: Record<string, string>, body?: R
   if (!row) {
     throw new Error('MPS 数据集没有返回数据')
   }
-  return row as unknown as T
+  return reviveRow<T>(row)
 }
 
 export async function fetchVolatilityAnalysis(entity: string, period: string): Promise<MpsVolatilityResponse> {
@@ -55,7 +72,7 @@ export async function fetchVolatilityAnalysis(entity: string, period: string): P
 export async function fetchPeriodOptions(entity: string): Promise<MpsPeriodOption[]> {
   const id = await resolveDatasetId(MPS_DATASETS.periodOptions)
   const result = await api.runDataset(id, { entity })
-  return (result.rows as unknown as MpsPeriodOption[]) ?? []
+  return (result.rows ?? []).map((row) => reviveRow<MpsPeriodOption>(row))
 }
 
 export async function fetchBalanceAnalysis(entity: string, period: string): Promise<MpsBalanceResponse> {
@@ -83,11 +100,11 @@ export async function listReasonEdits(
   const params: Record<string, string> = { entity, period }
   if (scopeType) params.scopeType = scopeType
   const result = await api.runDataset(id, params)
-  const row = result.rows[0] as { result?: MpsReasonEditRecord[] } | undefined
+  const row = result.rows[0] ? reviveRow<{ result?: MpsReasonEditRecord[] }>(result.rows[0]) : undefined
   if (Array.isArray(row?.result)) {
     return row.result
   }
-  return (result.rows as unknown as MpsReasonEditRecord[]) ?? []
+  return (result.rows ?? []).map((item) => reviveRow<MpsReasonEditRecord>(item))
 }
 
 export async function saveReasonEdit(input: {
