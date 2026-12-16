@@ -8,6 +8,26 @@ body {
   background: #f3f5f8;
 }
 h1 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+.board-back {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.72);
+  color: #0f172a;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(8px);
+}
+.board-back svg { width: 18px; height: 18px; display: block; }
+.board-back:hover { background: #fff; }
 .subhead { margin: 0 0 12px; font-size: 12px; color: #6b7280; }
 .panel {
   margin-bottom: 12px;

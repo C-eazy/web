@@ -8,6 +8,25 @@ body {
   background: radial-gradient(circle at 20% 0%, #14224a 0%, #0b1226 60%);
 }
 h1 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+.board-back {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+  text-decoration: none;
+  backdrop-filter: blur(8px);
+}
+.board-back svg { width: 18px; height: 18px; display: block; }
+.board-back:hover { background: rgba(255, 255, 255, 0.22); }
 .subhead { margin: 0 0 12px; font-size: 12px; color: #8c9ab5; }
 .panel {
   margin-bottom: 16px;
