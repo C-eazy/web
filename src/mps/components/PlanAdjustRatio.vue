@@ -1,11 +1,11 @@
 <template>
   <div class="mps-module">
-    <div v-if="loading" class="mps-card mps-placeholder">正在加载主计划调整比例数据...</div>
-    <div v-else-if="error" class="mps-card mps-placeholder">
+    <div v-if="loading && !response" class="mps-card mps-placeholder">正在加载主计划调整比例数据...</div>
+    <div v-else-if="error && !response" class="mps-card mps-placeholder">
       <p>{{ error }}</p>
       <button type="button" class="mps-btn-primary" @click="load">重试</button>
     </div>
-    <template v-else>
+    <template v-else-if="response">
     <KpiCards :kpis="ADJUST_KPIS" />
 
 
@@ -1012,8 +1012,13 @@ async function load() {
     response.value = data
     emit('loaded', data.updatedAt ?? '')
   } catch (ex) {
-    response.value = null
-    error.value = ex instanceof Error ? ex.message : '加载主计划调整比例数据失败'
+    const message = ex instanceof Error ? ex.message : '加载主计划调整比例数据失败'
+    if (!response.value) {
+      response.value = null
+      error.value = message
+    } else {
+      showMpsToast(message)
+    }
   } finally {
     loading.value = false
     emit('loading', false)
