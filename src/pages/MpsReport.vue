@@ -29,8 +29,8 @@
       </div>
       <div v-else-if="!periodReady" class="mps-card mps-placeholder">当前范围暂无可用的期次数据</div>
       <template v-else-if="activeTab === '波动率分析'">
-        <div v-if="loading" class="mps-card mps-placeholder">正在加载波动率分析数据...</div>
-        <div v-else-if="error" class="mps-card mps-placeholder">
+        <div v-if="loading && !dataset" class="mps-card mps-placeholder">正在加载波动率分析数据...</div>
+        <div v-else-if="error && !dataset" class="mps-card mps-placeholder">
           <p>{{ error }}</p>
           <button type="button" class="mps-btn-primary" @click="loadVolatility">重试</button>
         </div>
@@ -304,8 +304,13 @@ async function loadVolatility() {
     }
     updatedAt.value = dataset.value.updatedAt
   } catch (ex) {
-    dataset.value = null
-    error.value = ex instanceof Error ? ex.message : '加载波动率分析失败'
+    const message = ex instanceof Error ? ex.message : '加载波动率分析失败'
+    if (!dataset.value) {
+      dataset.value = null
+      error.value = message
+    } else {
+      showToast(message)
+    }
   } finally {
     loading.value = false
   }
