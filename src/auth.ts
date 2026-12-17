@@ -1,3 +1,4 @@
+
 import { ref } from 'vue'
 
 export interface CurrentUser {
@@ -66,4 +67,5 @@ export function safeRedirect(value: unknown) {
     return '/reports'
   }
   return value
+
 }

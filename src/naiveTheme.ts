@@ -2,11 +2,11 @@ import type { GlobalThemeOverrides } from 'naive-ui'
 
 export const themeOverrides: GlobalThemeOverrides = {
   common: {
-    primaryColor: '#1A3D7F',
-    primaryColorHover: '#2F5FA8',
-    primaryColorPressed: '#153268',
-    primaryColorSuppl: '#2F5FA8',
-    borderRadius: '6px',
+    primaryColor: '#3568EF',
+    primaryColorHover: '#507FF7',
+    primaryColorPressed: '#2756CB',
+    primaryColorSuppl: '#3568EF',
+    borderRadius: '7px',
     fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif',
     fontSize: '13px',
     fontSizeSmall: '12px',

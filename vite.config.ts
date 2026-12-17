@@ -2,7 +2,8 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { mockApiPlugin } from './mock/devApi'
 
-const useMock = process.env.VITE_USE_MOCK === '1'
+// 本地开发默认走 mock。连真实后端时设置 VITE_USE_MOCK=0 后重启。
+const useMock = process.env.VITE_USE_MOCK !== '0'
 
 export default defineConfig({
   plugins: [vue(), useMock ? mockApiPlugin() : null].filter(Boolean),

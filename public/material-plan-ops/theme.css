@@ -1,11 +1,12 @@
+@import url("../board-theme.css");
 * { box-sizing: border-box; }
 body {
   margin: 0;
   min-height: 100vh;
   padding: 16px 20px 32px;
-  color: #e6ecf8;
+  color: #182337;
   font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
-  background: radial-gradient(circle at 20% 0%, #14224a 0%, #0b1226 60%);
+  background: #f5f7fb;
 }
 h1 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
 .board-back {
@@ -31,7 +32,7 @@ h1 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
 .panel {
   margin-bottom: 16px;
   padding: 14px 20px 16px;
-  background: rgba(18, 28, 56, 0.72);
+  background: white;
   border: 1px solid rgba(140, 154, 181, 0.22);
   border-radius: 8px;
 }

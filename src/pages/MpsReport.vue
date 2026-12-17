@@ -209,7 +209,7 @@ function onTabChange(tab: string) {
   if (options.length && !options.includes(period.value)) {
     period.value = options[0]
   }
-  window.scrollTo({ top: 0, behavior: 'auto' })
+  pageRef.value?.scrollTo({ top: 0, behavior: 'auto' })
 }
 
 function optionsForScope(rows: MpsPeriodOption[], scope: string, ascending: boolean): string[] {

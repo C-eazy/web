@@ -1089,9 +1089,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <div class="page">
-    <header class="topbar app-bar">
-      <a class="crumb" href="#" @click.prevent="router.push('/reports')">报表</a>
-      <span class="crumb-sep" aria-hidden="true">/</span>
+    <Teleport defer to="#workspace-actions">
       <input class="title-input" v-model="name" placeholder="报表名称" aria-label="报表名称" />
       <select class="kind-select" v-model="reportKind" aria-label="类型">
         <option value="sheet">普通报表</option>
@@ -1110,7 +1108,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         </template>
         <UserMenu />
       </div>
-    </header>
+    </Teleport>
     <p v-if="error" class="banner">{{ error }}</p>
     <p v-else-if="notice" class="banner ok">{{ notice }}</p>
     <div v-if="isBoardMode || template" class="designer-body" :class="{ 'catalog-only': isBoardMode }">

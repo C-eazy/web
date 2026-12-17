@@ -18,7 +18,7 @@
       inverse: horizontal,
       axisLabel: {
         show: !chart.hideCategoryAxis,
-        color: "#8c9ab5",
+        color: "#64748b",
         fontSize: 11,
         formatter: chart.axisCounts
           ? (value, index) => value + "  " + Number(chart.axisCounts[index] ?? 0).toLocaleString("en-US")
@@ -30,10 +30,10 @@
       type: "value",
       min: chart.min,
       max: chart.max,
-      axisLabel: { color: "#8c9ab5", formatter: label },
+      axisLabel: { color: "#64748b", formatter: label },
       splitLine: { lineStyle: { color: "rgba(140,154,181,0.15)" } }
     };
-    const palette = ["#4da3ff", "#3dd68c", "#f0a030", "#e07a3d"];
+    const palette = ["#507ff7", "#20a682", "#f0a030", "#e07a3d"];
     const series = (chart.series || [{ name: chart.name || "比率", data: chart.data, color: chart.color }]).map((item, index) => {
       const color = item.color || palette[index % palette.length];
       const type = chart.type || "line";
@@ -44,7 +44,7 @@
         data: item.data,
         barMaxWidth: chart.barMaxWidth || 18,
         label: horizontal
-          ? { show: true, position: "right", color: "#8c9ab5", formatter: (p) => pct(pointValue(p.data ?? p.value)) }
+          ? { show: true, position: "right", color: "#64748b", formatter: (p) => pct(pointValue(p.data ?? p.value)) }
           : undefined,
         itemStyle: { color },
         lineStyle: { color, width: 2 },
@@ -63,7 +63,7 @@
         bottom: 8,
         containLabel: !chart.hideCategoryAxis
       },
-      legend: series.length > 1 ? { top: 0, right: 0, textStyle: { color: "#8c9ab5" } } : undefined,
+      legend: series.length > 1 ? { top: 0, right: 0, textStyle: { color: "#64748b" } } : undefined,
       tooltip: hasCount
         ? {
             trigger: "axis",

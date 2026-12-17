@@ -42,12 +42,14 @@ function select(id: string) {
     const tabs = document.querySelector('.mps-tabs-wrap') as HTMLElement | null
     const nav = document.querySelector('.mps-anchor-nav') as HTMLElement | null
     const offset = (tabs?.offsetHeight ?? 0) + (nav?.offsetHeight ?? 0) + 12
-    const top = window.scrollY + target.getBoundingClientRect().top - offset
-    window.scrollTo({ top: Math.max(0, top), behavior: 'auto' })
+    const page = target.closest('.mps-page')
+    if (!page) return
+    const top = page.scrollTop + target.getBoundingClientRect().top - page.getBoundingClientRect().top - offset
+    page.scrollTo({ top: Math.max(0, top), behavior: 'auto' })
   })
 }
 
 function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  document.querySelector('.mps-page')?.scrollTo({ top: 0, behavior: 'smooth' })
 }
 </script>

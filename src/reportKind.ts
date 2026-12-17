@@ -6,7 +6,7 @@ export interface ReportPresentation {
 }
 
 const boardPages: Record<string, string> = {
-  运营一致性报表: '/yunying-visual.html?id={id}',
+  运营一致性报表: '/operations/{id}',
   PR直接释放率: '/material-plan-ops/index.html?tab=pr.html',
   物料预测直接释放率: '/material-plan-ops/index.html?tab=forecast.html',
   叫料计划直接释放率: '/material-plan-ops/index.html?tab=call.html',
@@ -16,11 +16,11 @@ const boardPages: Record<string, string> = {
   物料承诺达成率: '/material-plan-ops/index.html?tab=commit.html',
   手工RP统计: '/material-plan-ops/index.html?tab=manual-rp.html',
   物料计划准确率: '/material-plan-ops/index.html?tab=mrp-accuracy.html',
-  完工率看板: '/process-plan/index.html?tab=completion.html',
-  齐套运营看板: '/process-plan/index.html?tab=kitting.html',
-  加工计划变革进展看板: '/process-plan/index.html?tab=change.html',
-  在制工单执行监控: '/process-plan/index.html?tab=wip.html',
-  未完工工单分析看板: '/process-plan/index.html?tab=unfinished.html',
+  完工率看板: '/process?tab=completion',
+  齐套运营看板: '/process?tab=kitting',
+  加工计划变革进展看板: '/process?tab=change',
+  在制工单执行监控: '/process?tab=wip',
+  未完工工单分析看板: '/process?tab=unfinished',
 }
 
 export function isBoard(report: ReportPresentation) {
@@ -33,10 +33,17 @@ export function boardEntry(report: ReportPresentation) {
   if (!isBoard(report)) return null
   const stored = report.entryPath?.trim()
   if (stored) return stored
-  return boardPages[report.name] ?? (report.name.includes('运营一致性') ? '/yunying-visual.html?id={id}' : null)
+  return boardPages[report.name] ?? (report.name.includes('运营一致性') ? '/operations/{id}' : null)
 }
 
 export function boardHref(report: ReportPresentation) {
   const entry = boardEntry(report)
-  return entry ? entry.replaceAll('{id}', String(report.id)) : null
+  if (!entry) return null
+  const href = entry.replaceAll('{id}', String(report.id))
+  if (href.startsWith('/yunying-visual.html')) {
+    const id = new URL(href, location.origin).searchParams.get('id')
+    return `/operations/${Number(id) || report.id}`
+  }
+  return href.replace(/^\/material-plan-ops\/index\.html/, '/material')
+    .replace(/^\/process-plan\/index\.html/, '/process')
 }

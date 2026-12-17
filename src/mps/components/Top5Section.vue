@@ -64,7 +64,7 @@
                   <div class="mps-group-summary">
                     <span
                       class="mps-line-chip"
-                      :style="{ background: LINE_COLORS[entry.group.productLine] || '#1a3d7f' }"
+                      :style="{ background: LINE_COLORS[entry.group.productLine] || '#3568ef' }"
                     >
                       {{ entry.group.productLine }}
                     </span>

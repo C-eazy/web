@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build"
+    "build": "vue-tsc --noEmit && vite build",
+    "docker:pack": "bash docker-pack.sh"
   },
   "dependencies": {
     "lodash-es": "^4.18.1",

@@ -28,7 +28,7 @@
           :width="BAR_WIDTH"
           :height="Math.max(0, y(0) - y(item.barValue))"
           rx="1.5"
-          fill="#1a3d7f"
+          fill="#3568ef"
         >
           <title>{{ item.label }} 加权波动率：{{ item.barValue.toFixed(1) }}%</title>
         </rect>
@@ -83,7 +83,7 @@
         计算量波动比例（线，带正负号）
       </span>
       <span class="mps-legend-item">
-        <i class="mps-legend-swatch" style="background: #1a3d7f"></i>
+        <i class="mps-legend-swatch" style="background: #3568ef"></i>
         加权波动率（柱）
       </span>
     </div>

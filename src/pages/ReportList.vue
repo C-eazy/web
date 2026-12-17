@@ -383,13 +383,14 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 
 <template>
   <div class="page">
-    <header class="topbar">
-      <span class="brand">报表管理平台</span>
+    <Teleport defer to="#workspace-actions">
       <span class="spacer"></span>
       <n-input v-model:value="keyword" class="topbar-search" placeholder="搜索报表或说明" clearable />
       <n-button v-if="!recycle" type="primary" :disabled="loading" @click="openCreate">新建报表</n-button>
+
       <UserMenu />
     </header>
+
     <p v-if="error" class="banner">{{ error }}</p>
     <div class="browser">
       <aside class="folder-tree" @contextmenu.prevent>
@@ -500,7 +501,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
         <label>类型
           <n-select v-model:value="createForm.kind" :options="[{ label: '普通报表', value: 'sheet' }, { label: '可视化看板', value: 'board' }]" />
         </label>
-        <label v-if="createForm.kind === 'board'">看板地址<n-input v-model:value="createForm.entryPath" placeholder="/yunying-visual.html?id={id}" /></label>
+        <label v-if="createForm.kind === 'board'">看板地址<n-input v-model:value="createForm.entryPath" placeholder="/operations/{id}" /></label>
         <p v-if="createError" class="banner">{{ createError }}</p>
       </div>
       <template #footer>
