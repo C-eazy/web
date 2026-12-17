@@ -27,6 +27,7 @@ export const api = {
       body: JSON.stringify({ name, description, categoryId: categoryId ?? null, kind: kind ?? 'sheet', entryPath: entryPath ?? null }),
     }),
   getReport: (id: number) => request<ReportDetail>(`/api/reports/${id}`),
+  reportPeriods: (id: number) => request<string[]>(`/api/reports/${id}/periods`),
   updateReport: (id: number, payload: { name: string; description?: string | null; template?: Template | null; kind?: string | null; entryPath?: string | null }) =>
     request<ReportDetail>(`/api/reports/${id}`, {
       method: 'PUT',

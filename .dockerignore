@@ -1,0 +1,14 @@
+**
+!package.json
+!pnpm-lock.yaml
+!index.html
+!tsconfig.json
+!env.d.ts
+!vite.config.ts
+!nginx.conf
+!mock/
+!mock/**
+!src/
+!src/**
+!public/
+!public/**

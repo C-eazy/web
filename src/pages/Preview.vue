@@ -11,6 +11,8 @@ const route = useRoute()
 const router = useRouter()
 const id = computed(() => Number(route.params.id))
 const name = ref('')
+const description = ref('')
+const updatedAt = ref('')
 const template = ref<Template | null>(null)
 const params = ref<ReportParam[]>([])
 const values = ref<Record<string, string>>({})
@@ -31,6 +33,8 @@ async function load(useDefaults = false) {
   try {
     const detail = await api.getReport(id.value)
     name.value = detail.name
+    description.value = detail.description || ''
+    updatedAt.value = detail.updatedAt?.replace('T', ' ').slice(0, 16) || ''
     params.value = detail.template.params || []
     if (useDefaults) {
     const next: Record<string, string> = {}
@@ -77,21 +81,25 @@ onMounted(() => load(true))
 
 <template>
   <div class="page">
-    <header class="topbar app-bar">
-      <a class="crumb" href="#" @click.prevent="router.push(`/designer/${id}`)">设计</a>
+    <Teleport defer to="#workspace-actions">
       <span class="crumb-sep" aria-hidden="true">/</span>
       <strong class="doc-title">{{ name || '预览' }}</strong>
       <span class="spacer"></span>
       <div class="bar-actions">
+        <button type="button" class="quiet" @click="router.push(`/designer/${id}`)">设计</button>
         <button type="button" class="quiet" @click="printPage">打印</button>
         <button type="button" class="quiet" @click="exportFile('pdf')">导出 PDF</button>
         <button class="primary" type="button" @click="exportFile('excel')">导出 Excel</button>
       </div>
-    </header>
+    </Teleport>
     <p v-if="error" class="banner">{{ error }}</p>
     <div v-if="template" class="preview-body">
       <div class="preview-main">
         <div class="preview-paper">
+          <header class="report-heading">
+            <div><h1>{{ name }}</h1><p v-if="description">{{ description }}</p></div>
+            <small v-if="updatedAt">报表更新于 {{ updatedAt }}</small>
+          </header>
           <template v-for="block in pageLayout" :key="block">
           <form v-if="block === 'filter' && params.length" class="paper-head" @submit.prevent="load(false)">
             <label v-for="param in params" :key="param.name">

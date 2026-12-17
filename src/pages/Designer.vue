@@ -1088,9 +1088,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <div class="page">
-    <header class="topbar app-bar">
-      <a class="crumb" href="#" @click.prevent="router.push('/reports')">报表</a>
-      <span class="crumb-sep" aria-hidden="true">/</span>
+    <Teleport defer to="#workspace-actions">
       <input class="title-input" v-model="name" placeholder="报表名称" aria-label="报表名称" />
       <select class="kind-select" v-model="reportKind" aria-label="类型">
         <option value="sheet">普通报表</option>
@@ -1108,7 +1106,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           <button class="primary" type="button" @click="preview">预览</button>
         </template>
       </div>
-    </header>
+    </Teleport>
     <p v-if="error" class="banner">{{ error }}</p>
     <p v-else-if="notice" class="banner ok">{{ notice }}</p>
     <div v-if="isBoardMode || template" class="designer-body" :class="{ 'catalog-only': isBoardMode }">
@@ -1234,7 +1232,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <button type="button" @click="resetParam">新建</button>
           </div>
           <div class="card-list">
-            <div v-for="param in template.params || []" :key="param.name" class="card" :class="{ selected: editingParam === param.name }" @click="chooseParam(param)">
+            <div v-for="param in template?.params || []" :key="param.name" class="card" :class="{ selected: editingParam === param.name }" @click="chooseParam(param)">
               <b>:{{ param.name }}</b>
               <span class="muted">{{ param.label }} · {{ paramTypeLabel(param.type) }}<template v-if="param.defaultValue"> · 默认 {{ param.defaultValue }}</template></span>
               <button type="button" class="danger" @click.stop="removeParam(param.name)">删除</button>
@@ -1277,7 +1275,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <button type="button" @click="resetChart">新建</button>
           </div>
           <div class="card-list">
-            <div v-for="(chart, index) in template.charts || []" :key="`${chart.title}-${index}`" class="card" :class="{ selected: editingChart === index }" @click="chooseChart(chart, index)">
+            <div v-for="(chart, index) in template?.charts || []" :key="`${chart.title}-${index}`" class="card" :class="{ selected: editingChart === index }" @click="chooseChart(chart, index)">
               <b>{{ chart.title }}</b>
               <span class="muted">{{ chartTypeLabel(chart.type) }} · {{ chart.dataset }}.{{ chart.categoryField }} / {{ chart.valueField }}</span>
               <button type="button" class="danger" @click.stop="removeChart(index)">删除</button>

@@ -29,7 +29,7 @@
 }
 
 .mps-home:hover {
-  color: #1a3d7f;
+  color: #3568ef;
 }
 
 .mps-title {
@@ -135,7 +135,7 @@
   border: 1px solid #2f5fa8;
   border-radius: 8px;
   background: #fff;
-  color: #1a3d7f;
+  color: #3568ef;
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
@@ -177,12 +177,12 @@
 }
 
 .mps-page .mps-tab:hover {
-  color: #1a3d7f;
+  color: #3568ef;
   background: #e9eef8;
 }
 
 .mps-page .mps-tab.active {
-  color: #1a3d7f;
+  color: #3568ef;
   font-weight: 700;
   background: #fff;
 }
@@ -246,7 +246,7 @@
   border: 1px solid #c9d6ea;
   border-radius: 8px;
   background: #fff;
-  color: #1a3d7f;
+  color: #3568ef;
   font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
@@ -263,7 +263,7 @@
   border: 1px solid #fff;
   border-radius: 4px;
   background: #fff;
-  color: #1a3d7f;
+  color: #3568ef;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -711,7 +711,7 @@
 
 .mps-data-pill.is-current {
   background: #e8eef9;
-  color: #1a3d7f;
+  color: #3568ef;
 }
 
 .mps-week-cell {
@@ -1152,7 +1152,7 @@
   z-index: 50;
   padding: 9px 18px;
   border-radius: 6px;
-  background: #1a3d7f;
+  background: #3568ef;
   color: #fff;
   font-size: 13px;
   box-shadow: 0 6px 18px rgb(15 23 42 / 22%);
@@ -1540,7 +1540,7 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: #1a3d7f;
+  background: #3568ef;
 }
 
 .mps-plan-kpi.is-up::before {
@@ -1764,9 +1764,9 @@
   height: 28px;
   min-height: 28px;
   padding: 0 16px;
-  border: 1px solid #1a3d7f;
+  border: 1px solid #3568ef;
   border-radius: 4px;
-  background: #1a3d7f;
+  background: #3568ef;
   color: #fff;
   font-size: 12.5px;
   font-weight: 500;
@@ -2251,7 +2251,7 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: #1a3d7f;
+  background: #3568ef;
 }
 
 .mps-adjust-mini-card.is-green::before {
@@ -2343,7 +2343,7 @@
   border: 1px solid #2f5fa8;
   border-radius: 4px;
   background: #fff;
-  color: #1a3d7f;
+  color: #3568ef;
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
@@ -2775,7 +2775,7 @@
 }
 
 .mps-anchor-link:hover {
-  color: #1a3d7f;
+  color: #3568ef;
   border-color: #2f5fa8;
   background: #eef3fb;
 }
@@ -2788,7 +2788,7 @@
   border: 1px solid #2f5fa8;
   border-radius: 14px;
   background: #fff;
-  color: #1a3d7f;
+  color: #3568ef;
   font-size: 12px;
   cursor: pointer;
 }
@@ -2887,7 +2887,7 @@
   right: 0;
   height: 3px;
   z-index: 80;
-  background: linear-gradient(90deg, #1a3d7f 0%, #3b82f6 50%, #1a3d7f 100%);
+  background: linear-gradient(90deg, #3568ef 0%, #3b82f6 50%, #3568ef 100%);
   background-size: 200% 100%;
   animation: mps-progress 1.1s linear infinite;
 }
@@ -3247,8 +3247,8 @@
 /* shared anchor nav active state */
 .mps-page .mps-anchor-link.is-active,
 .mps-page .mps-anchor-link.is-active:hover {
-  background: #1a3d7f;
-  border-color: #1a3d7f;
+  background: #3568ef;
+  border-color: #3568ef;
   color: #fff;
 }
 
@@ -3302,7 +3302,7 @@
 }
 
 .mps-anchor-link:hover {
-  color: #1a3d7f;
+  color: #3568ef;
   background: #e9eef8;
   border: none;
 }
@@ -3311,7 +3311,7 @@
 .mps-page .mps-anchor-link.is-active:hover {
   background: #fff;
   border: none;
-  color: #1a3d7f;
+  color: #3568ef;
   font-weight: 700;
 }
 
@@ -3335,7 +3335,7 @@
   border: 1px solid #2f5fa8;
   border-radius: 4px;
   background: #fff;
-  color: #1a3d7f;
+  color: #3568ef;
   font-size: 12px;
 }
 
@@ -3974,11 +3974,11 @@ body.mps-col-resizing .mps-col-resizer::after {
 
 .mps-page .mps-combobox-option:hover {
   background: #eef3fb;
-  color: #1a3d7f;
+  color: #3568ef;
 }
 
 .mps-page .mps-combobox-option.is-selected {
-  background: #1a3d7f;
+  background: #3568ef;
   color: #fff;
 }
 
@@ -3998,13 +3998,12 @@ body.mps-col-resizing .mps-col-resizer::after {
   cursor: wait;
 }
 
-/* 隐藏 MPS 页面浏览器默认纵向滚动条（仍可通过滚轮/触控板正常滚动） */
-html:has(.mps-page) {
-  scrollbar-width: none;
-}
-
-html:has(.mps-page)::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
-}
+.workspace .mps-page { overflow:auto; min-height:0; flex:1; }
+.workspace .mps-shell { padding:22px 24px; max-width:none; }
+.mps-header .report-heading { margin-bottom:16px; }
+.workspace .mps-toolbar { padding:12px 16px; }
+.workspace .mps-kpi-value { color:var(--color-heading); font-size:26px; }
+.workspace .mps-page table thead th { background:#f7f9fc; color:#526178; border-color:#e8edf4; }
+.workspace .mps-page .mps-section-bar h2 { color:var(--color-heading); }
+.workspace .mps-page .mps-tab.active { color:var(--color-primary); border-color:var(--color-primary); }
+@media(max-width:740px) { .workspace .mps-shell { padding:14px; } }

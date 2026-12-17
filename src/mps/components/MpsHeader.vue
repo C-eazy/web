@@ -1,7 +1,9 @@
 <template>
   <header class="mps-header">
-    <router-link class="mps-home" to="/reports">报表管理平台</router-link>
-    <h1 class="mps-title">MPS 主计划分析报告</h1>
+    <div class="report-heading">
+      <div><h1>MPS 主计划分析报告</h1><p>查看主计划波动、排产均衡性与计划执行情况。</p></div>
+      <small>{{ statusText || `数据更新于 ${updatedAt}` }}</small>
+    </div>
 
     <div class="mps-toolbar">
       <div class="mps-entity-toggle" role="group" aria-label="数据范围">
@@ -42,13 +44,13 @@
         </span>
       </label>
 
-      <div class="mps-toolbar-actions">
+      <Teleport defer to="#workspace-actions">
+        <span class="spacer"></span>
+        <div class="bar-actions">
         <button type="button" class="mps-btn-outline" @click="$emit('refresh')">刷新数据</button>
         <button type="button" class="mps-btn-outline" @click="$emit('upload')">上传数据</button>
-        <span class="mps-updated" :class="{ 'is-status': !!statusText }">
-          {{ statusText || `数据更新于 ${updatedAt}` }}
-        </span>
-      </div>
+        </div>
+      </Teleport>
     </div>
   </header>
 

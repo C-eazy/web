@@ -156,14 +156,14 @@ function createState() {
     sheet(2, '库存结存', '仓库结存示例', 3, '2026-12-15 16:40:00'),
     sheet(3, '计划达成明细', '计划与实际对比示例', null, '2026-12-14 11:05:00'),
     board(4, 'MPS 主计划分析', '主计划波动、均衡与有效性', 1, '/mps', '2026-12-16 09:40:00'),
-    board(5, '运营一致性报表', '示例看板', 1, '/yunying-visual.html?id={id}', '2026-12-12 18:22:00'),
-    board(6, 'PR直接释放率', '示例看板', 4, '/material-plan-ops/index.html?tab=pr.html', '2026-12-11 10:18:00'),
-    board(7, '物料计划波动率', '示例看板', 4, '/material-plan-ops/index.html?tab=wave.html', '2026-12-10 15:03:00'),
-    board(8, '物料需求满足率', '示例看板', 4, '/material-plan-ops/index.html?tab=fulfill.html', '2026-12-09 09:47:00'),
-    board(9, '急单数量', '示例看板', 4, '/material-plan-ops/index.html?tab=urgent.html', '2026-12-08 13:26:00'),
-    board(10, '完工率看板', '示例看板', 2, '/process-plan/index.html?tab=completion.html', '2026-12-07 17:55:00'),
-    board(11, '齐套运营看板', '示例看板', 2, '/process-plan/index.html?tab=kitting.html', '2026-12-06 08:31:00'),
-    board(12, '在制工单执行监控', '示例看板', 2, '/process-plan/index.html?tab=wip.html', '2026-12-05 19:14:00'),
+    board(5, '运营一致性报表', '主需求与主计划对比', 1, '/operations/{id}', '2026-12-12 18:22:00'),
+    board(6, 'PR直接释放率', '示例看板', 4, '/material?tab=pr.html', '2026-12-11 10:18:00'),
+    board(7, '物料计划波动率', '示例看板', 4, '/material?tab=wave.html', '2026-12-10 15:03:00'),
+    board(8, '物料需求满足率', '示例看板', 4, '/material?tab=fulfill.html', '2026-12-09 09:47:00'),
+    board(9, '急单数量', '示例看板', 4, '/material?tab=urgent.html', '2026-12-08 13:26:00'),
+    board(10, '完工率看板', '示例看板', 2, '/process?tab=completion', '2026-12-07 17:55:00'),
+    board(11, '齐套运营看板', '示例看板', 2, '/process?tab=kitting', '2026-12-06 08:31:00'),
+    board(12, '在制工单执行监控', '示例看板', 2, '/process?tab=wip', '2026-12-05 19:14:00'),
   ]
   const datasources: Datasource[] = [
     {
@@ -181,9 +181,9 @@ function createState() {
     ...SEEDED_DATASETS.map((item) => ({
       id: item.id,
       name: item.name,
-      datasourceId: 1,
+      datasourceId: null,
       sql: item.sql,
-      kind: 'sql',
+      kind: 'bean' as const,
       reportId: item.reportId,
     })),
   ]
@@ -298,6 +298,24 @@ function createState() {
 
   function previewOf(report: Report) {
     const template = structuredClone(report.template)
+    if (report.id === 5 && report.kind === 'board') {
+      const periods = [...Array.from({length:9}, (_,i) => `W${i+1}`), ...Array.from({length:6}, (_,i) => `M${i+1}`)]
+      const rows = [
+        ['项目号', '计划类型', '需求类型', ...periods],
+        ...([
+          ['主需求','S&OP',8200], ['主计划','MDS',8500],
+          ['物料计划-毛需求','动力电池',6400], ['物料计划-毛需求','储能电池',3200],
+          ['物料计划-毛需求','电池合计-毛预测',9600],
+          ['物料计划-净需求','动力电池',5600], ['物料计划-净需求','储能电池',2800],
+          ['物料计划-净需求','电池合计-净预测',8400],
+        ] as const).map(([type, label, value]) => [
+          'APS', type, label, ...[1,1.04,1.02,1.08,1.1,1.13,1.14,1.17,1.19,4.1,4.5,4.9,5,5.2,5.3].map(scale => String(Math.round(value * scale))),
+        ]),
+      ]
+      template.rowCount = rows.length + 1
+      template.colCount = rows[0].length
+      rows.forEach((row, r) => row.forEach((text, c) => { template.cells[`${r+1},${c}`] = { text } }))
+    }
     for (const [key, cell] of Object.entries(template.cells)) {
       if (!cell.binding || cell.binding.expand !== 'down') continue
       const [row, col] = key.split(',').map(Number)
@@ -614,6 +632,7 @@ export function mockApiPlugin(): Plugin {
         const path = url.pathname.replace(/\/$/, '') || '/'
         const method = (req.method || 'GET').toUpperCase()
         try {
+          res.setHeader('Cache-Control', 'no-store')
           const text = method === 'GET' || method === 'DELETE' ? '' : await readBody(req)
           const body = text ? JSON.parse(text) as Record<string, unknown> : {}
           const handled = handle(state, method, path, url, body, res)
@@ -625,6 +644,95 @@ export function mockApiPlugin(): Plugin {
       })
     },
   }
+}
+
+// 看板的数据集编号由各模块的 data-config.js 指定，仅供本地演示。
+function boardRows(id: number) {
+  const trend = [86, 90, 88, 91, 93, 92, 95, 96]
+  const kpis = (values: Record<string, number>) => Object.entries(values).map(([bucket_key, metric_num]) =>
+    ({ grain: 'kpi', bucket_key, metric_num }))
+  const factories = ['一厂','二厂','三厂']
+  const dimension = (i: number) => ({
+    factory:factories[i%3], project:`项目 ${i%4+1}`, planner:`计划员 ${i%5+1}`,
+  })
+  if (id === 148) return [
+    { grain:'kpi', bucket_key:'wo_count', metric_num:96, metric_num2:960, metric_text:'1,000' },
+    { grain:'kpi', bucket_key:'wo_qty', metric_num:94, metric_num2:9400, metric_text:'10,000' },
+    ...kpis({ total:1000 }),
+    ...trend.flatMap((v,i) => ['count_rate','qty_rate'].map((series_key,j) => ({
+      grain:'trend', bucket_key:`W${41+i}`, series_key, metric_num:v-j*2,
+    }))),
+    ...Array.from({length:1000}, (_,i) => {
+      const closed = i % 25 !== 0
+      const qty = closed ? (i % 25 <= 5 ? 9 : 10) : 15
+      const date = `2026-12-${String(1+i%14).padStart(2,'0')}`
+      return { grain:'table_row', attrs:{ ...dimension(i), supplyOrg:factories[i%3], org:`CN0${i%3+1}`,
+        vendor:`供应商 ${i%6+1}`, wo:`WO${10001+i}`, item:`M${300+i%12}`, qty, done:closed ? qty : 0,
+        status:closed ? '已完工' : '进行中', planEnd:date, finish:closed ? date : '—' } }
+    }),
+  ]
+  if (id === 149) return [
+    ...kpis({ total:1000, kit_qty:962, kit_rate:96.2, overdue:18, done:938 }),
+    ...['齐套','不齐套'].map((bucket_key,i) => ({grain:'donut', series_key:'齐套 / 不齐套', bucket_key, metric_num:[96.2,3.8][i]})),
+    ...trend.flatMap((v,i) => ['工单量','缺料量','齐套率'].map((series_key,j) => ({
+      grain:'history', series_key, bucket_key:`W${41+i}`, metric_num:[100,100-v,v][j],
+    }))),
+    ...Array.from({length:10},(_,i) => {
+      const kits = i < 2 ? 97 : 96
+      return { grain:'detail', attrs:{ ...dimension(i), woType:'标准', clazz:'成品', done:'全部', feed:'已投料',
+        overdue:'全部', orders:100, kits, rate:kits } }
+    }),
+    { grain:'detail_total', metric_num:96.2, metric_num2:1000, metric_text:'962', attrs:{groups:10} },
+    ...factories.flatMap((metric_text,i) => trend.map((v,j) => ({
+      grain:'heat', series_key:'factory', metric_text, attrs:{day:`12-${10+j}`, orders:100, kits:v-i},
+    }))),
+  ]
+  if (id === 150) return [
+    ...['计划好','执行好'].flatMap((series_key,i) => [
+      { grain:'meter', series_key, bucket_key:i ? '工单完工率' : '计划准确率', metric_text:'核心指标', metric_num:96, metric_num2:95, attrs:{ok:true} },
+      { grain:'meter', series_key, bucket_key:i ? '交付达成率' : '计划稳定率', metric_text:'核心指标', metric_num:91, metric_num2:95, attrs:{ok:false} },
+    ]),
+    { grain:'card', series_key:'执行好', bucket_key:'过期工单', metric_text:'18 份' },
+  ]
+  if (id === 151) return [
+    ...kpis({ open_days:12, fg_qty:8510, start_overdue:13, done_overdue:8 }),
+    ...factories.map((factory,i) => ({grain:'matrix',attrs:{...dimension(i), factory, metric:'工单数', total:[300,320,380][i],
+      s1:[4,6,3][i], s2:0, s3:0, s3p:0, sUnlisted:0, f0:[12,16,12][i], f1:[2,4,2][i], f2:0, f3:0, f3p:0, fUnlisted:0 }})),
+    ...factories.flatMap((bucket_key,i) => ['开工执行','完工执行'].map((series_key,j) =>
+      ({ grain:'overdue_bar', series_key, bucket_key, metric_num:[[4,6,3],[2,4,2]][j][i] }))),
+  ]
+  if (id === 152) return [
+    ...kpis({ open:40, overdue:18, overdue_unfed:6, week_open:12, factories:3 }),
+    ...factories.flatMap((bucket_key,i) => ['过期部分完工','过期未完工'].map((series_key,j) => ({
+      grain:'stack', series_key, bucket_key, metric_num:[[2,3,1],[4,5,3]][j][i],
+    }))),
+    ...['1 天','2 天','3 天','超过 3 天'].map((bucket_key,i) => ({ grain:'bucket_bar', bucket_key, metric_num:[9,4,3,2][i] })),
+    ...factories.map((factory,i) => ({grain:'matrix',attrs:{ ...dimension(i),factory,open:[13,16,11][i],overdueTotal:[6,8,4][i],
+      odPartial:[2,3,1][i],odFed:[2,3,1][i],odUnfed:2,w0Partial:1,w0Fed:2,w0Unfed:1,w1Partial:1,w1Fed:1,w1Unfed:0,w2Partial:0,w2Fed:[1,2,1][i],w2Unfed:0 }})),
+  ]
+  if (id === 10) return trend.flatMap((v,i) => {
+    const bucket_key = `2026-${String(i+4).padStart(2,'0')}`
+    const metric_num = (100-v)*400
+    return [{ grain:'month_stat', bucket_key, metric_num, metric_num2:1 },
+      { grain:'table_row', bucket_key, metric_num, metric_text:'计划员 A' }]
+  })
+  if (id === 12) return trend.map((metric_num,i) => ({
+    grain:'table_row', series_key:`物料 ${i+1}`, metric_num, metric_num2:5400+i*100,
+  }))
+  if ([7,8,9,11].includes(id)) {
+    const people = ['计划员 A','计划员 B','计划员 C']
+    return [
+      ...trend.flatMap((v,i) => {
+        const point = { bucket_key:`W${41+i}`, metric_num:id === 11 ? 100-v : v, metric_num2:500, sort_no:i }
+        return [{ ...point, grain:'line_point', series_key:'LV2' },
+          ...people.map((series_key,j) => ({ ...point, grain:'multi_point', series_key, metric_num:point.metric_num+j-1 }))]
+      }),
+      ...people.flatMap((name,i) => ['top','bar_h_point'].map(grain => ({
+        grain, series_key:id === 8 ? 'LV2' : name, bucket_key:name, metric_num:96-i*3, sort_no:i,
+      }))),
+    ]
+  }
+  return []
 }
 
 function handle(
@@ -688,6 +796,7 @@ function handle(
     state.purgeReport(Number(purge.id))
     return sendJson(res, 204)
   }
+  if (path === '/api/reports/5/periods' && method === 'GET') return sendJson(res, 200, ['W-20261207'])
   const preview = matchPath(path, '/api/reports/:id/preview')
   if (preview && method === 'POST') {
     const result = state.previewReport(Number(preview.id))
@@ -744,6 +853,11 @@ function handle(
   }
   const run = matchPath(path, '/api/datasets/:id/run')
   if (run && method === 'POST') {
+    const id = Number(run.id)
+    if ((id >= 6 && id <= 14) || (id >= 148 && id <= 152)) {
+      const rows = boardRows(id)
+      return sendJson(res, 200, { rows, columns: Object.keys(rows[0] ?? {}), truncated: false })
+    }
     const dataset = state.listDatasets().find((item) => item.id === Number(run.id))
     if (!dataset) return sendJson(res, 404, { message: '数据集不存在' })
     const stored = {
