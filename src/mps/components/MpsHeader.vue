@@ -54,7 +54,8 @@
           {{ statusText || `数据更新于 ${updatedAt}` }}
         </span>
         <UserMenu />
-      </div>
+        </div>
+      </Teleport>
     </div>
   </header>
 

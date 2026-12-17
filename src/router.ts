@@ -5,8 +5,6 @@ import ReportList from './pages/ReportList.vue'
 import Designer from './pages/Designer.vue'
 import Preview from './pages/Preview.vue'
 import MpsReport from './pages/MpsReport.vue'
-import { checkSession } from './auth'
-import Login from './pages/Login.vue'
 import Board from './pages/Board.vue'
 
 export const router = createRouter({
@@ -14,7 +12,6 @@ export const router = createRouter({
   routes: [
     { path: '/login', component: Login, meta: { public: true } },
     { path: '/', redirect: '/reports' },
-    { path: '/login', component: Login },
     { path: '/mps', component: MpsReport },
     { path: '/operations/:id(\\d+)', component: () => import('./pages/OperationsReport.vue') },
     { path: '/material', component: Board },

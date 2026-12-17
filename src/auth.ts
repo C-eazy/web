@@ -1,5 +1,5 @@
 
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 export interface CurrentUser {
   username: string
@@ -7,6 +7,7 @@ export interface CurrentUser {
 }
 
 export const sessionUser = ref<CurrentUser | null>(null)
+export const displayName = computed(() => sessionUser.value?.displayName || sessionUser.value?.username || '')
 
 let loaded = false
 let inflight: Promise<CurrentUser | null> | null = null

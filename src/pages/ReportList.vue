@@ -389,7 +389,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
       <n-button v-if="!recycle" type="primary" :disabled="loading" @click="openCreate">新建报表</n-button>
 
       <UserMenu />
-    </header>
+    </Teleport>
 
     <p v-if="error" class="banner">{{ error }}</p>
     <div class="browser">
