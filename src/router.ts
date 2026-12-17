@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { ensureSession, safeRedirect } from './auth'
+import Login from './pages/Login.vue'
 import ReportList from './pages/ReportList.vue'
 import Designer from './pages/Designer.vue'
 import Preview from './pages/Preview.vue'
@@ -7,10 +9,22 @@ import MpsReport from './pages/MpsReport.vue'
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
+    { path: '/login', component: Login, meta: { public: true } },
     { path: '/', redirect: '/reports' },
     { path: '/mps', component: MpsReport },
     { path: '/reports', component: ReportList },
     { path: '/designer/:id', component: Designer },
     { path: '/preview/:id', component: Preview },
   ],
+})
+
+router.beforeEach(async (to) => {
+  if (to.meta.public) {
+    const session = await ensureSession()
+    if (session && to.path === '/login') return safeRedirect(to.query.redirect)
+    return true
+  }
+  const session = await ensureSession()
+  if (!session) return { path: '/login', query: { redirect: to.fullPath } }
+  return true
 })

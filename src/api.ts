@@ -1,5 +1,12 @@
 import type { Category, Dataset, Datasource, PreviewResult, QueryResult, ReportDetail, ReportSummary, Template } from './types'
 
+async function redirectToLogin() {
+  const { router } = await import('./router')
+  if (router.currentRoute.value.path === '/login') return
+  const redirect = router.currentRoute.value.fullPath
+  await router.replace({ path: '/login', query: { redirect } })
+}
+
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...options,
@@ -13,6 +20,11 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
   }
   const text = await response.text()
   const body = text ? JSON.parse(text) : null
+  if (response.status === 401) {
+    const { markLoggedOut } = await import('./auth')
+    markLoggedOut()
+    await redirectToLogin()
+  }
   if (!response.ok) {
     throw new Error(body?.message || response.statusText || '请求失败')
   }
@@ -91,6 +103,15 @@ export async function downloadReport(id: number, kind: 'excel' | 'pdf' = 'excel'
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ params }),
   })
+  if (response.status === 401) {
+    const { markLoggedOut } = await import('./auth')
+    markLoggedOut()
+    const { router } = await import('./router')
+    if (router.currentRoute.value.path !== '/login') {
+      await router.replace({ path: '/login', query: { redirect: router.currentRoute.value.fullPath } })
+    }
+    throw new Error('未登录')
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
     throw new Error(body.message || '导出失败')

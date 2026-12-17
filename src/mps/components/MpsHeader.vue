@@ -48,6 +48,7 @@
         <span class="mps-updated" :class="{ 'is-status': !!statusText }">
           {{ statusText || `数据更新于 ${updatedAt}` }}
         </span>
+        <UserMenu />
       </div>
     </div>
   </header>
@@ -72,6 +73,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import UserMenu from '../../components/UserMenu.vue'
 import { ENTITY_OPTIONS } from '../constants'
 import type { MpsEntity } from '../types'
 
