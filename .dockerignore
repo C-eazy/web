@@ -1,4 +1,4 @@
-**
+
 !package.json
 !pnpm-lock.yaml
 !index.html
@@ -12,3 +12,9 @@
 !src/**
 !public/
 !public/**
+
+node_modules
+dist
+.git
+*.md
+

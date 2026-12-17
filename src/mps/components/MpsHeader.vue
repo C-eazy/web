@@ -49,8 +49,12 @@
         <div class="bar-actions">
         <button type="button" class="mps-btn-outline" @click="$emit('refresh')">刷新数据</button>
         <button type="button" class="mps-btn-outline" @click="$emit('upload')">上传数据</button>
-        </div>
-      </Teleport>
+
+        <span class="mps-updated" :class="{ 'is-status': !!statusText }">
+          {{ statusText || `数据更新于 ${updatedAt}` }}
+        </span>
+        <UserMenu />
+      </div>
     </div>
   </header>
 
@@ -74,6 +78,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import UserMenu from '../../components/UserMenu.vue'
 import { ENTITY_OPTIONS } from '../constants'
 import type { MpsEntity } from '../types'
 
