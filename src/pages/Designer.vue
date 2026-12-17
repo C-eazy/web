@@ -1234,7 +1234,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <button type="button" @click="resetParam">新建</button>
           </div>
           <div class="card-list">
-            <div v-for="param in template.params || []" :key="param.name" class="card" :class="{ selected: editingParam === param.name }" @click="chooseParam(param)">
+            <div v-for="param in template?.params || []" :key="param.name" class="card" :class="{ selected: editingParam === param.name }" @click="chooseParam(param)">
               <b>:{{ param.name }}</b>
               <span class="muted">{{ param.label }} · {{ paramTypeLabel(param.type) }}<template v-if="param.defaultValue"> · 默认 {{ param.defaultValue }}</template></span>
               <button type="button" class="danger" @click.stop="removeParam(param.name)">删除</button>
@@ -1277,7 +1277,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <button type="button" @click="resetChart">新建</button>
           </div>
           <div class="card-list">
-            <div v-for="(chart, index) in template.charts || []" :key="`${chart.title}-${index}`" class="card" :class="{ selected: editingChart === index }" @click="chooseChart(chart, index)">
+            <div v-for="(chart, index) in template?.charts || []" :key="`${chart.title}-${index}`" class="card" :class="{ selected: editingChart === index }" @click="chooseChart(chart, index)">
               <b>{{ chart.title }}</b>
               <span class="muted">{{ chartTypeLabel(chart.type) }} · {{ chart.dataset }}.{{ chart.categoryField }} / {{ chart.valueField }}</span>
               <button type="button" class="danger" @click.stop="removeChart(index)">删除</button>
